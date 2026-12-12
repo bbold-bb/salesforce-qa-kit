@@ -19,11 +19,11 @@ Every build ticket gets a QA sub-task. QA answers two questions for each one:
 
 People approve at three points: the Test Steps before any script, the videos (and the storyboard before recording) before evidence is shared, and the exact Jira text before it's written. [docs/how-test-steps-flow.md](docs/how-test-steps-flow.md) shows who does what.
 
-## What runs on your Mac, and what it touches
+## What runs on your computer, and what it touches
 
 Everything runs locally. Nothing is installed in the org, no script holds a password, and evidence reaches the shared folder only after review. Follow the numbers for the order things happen.
 
-![On your Mac, Claude Code runs the Salesforce CLI and Playwright with Chrome. Numbered steps 1 to 7 run from reading the story in Jira, through the build check, sign-in, the test run in the sandbox and saving evidence, to publishing evidence to Google Drive and writing Testing Feedback to Jira. The approver approves in chat at four gates.](docs/images/data-flow.svg)
+![On your computer, Claude Code runs the Salesforce CLI and Playwright with Chrome. Numbered steps 1 to 7 run from reading the story in Jira, through the build check, sign-in, the test run in the sandbox and saving evidence, to publishing evidence to Google Drive and writing Testing Feedback to Jira. The approver approves in chat at four gates.](docs/images/data-flow.svg)
 
 1. **Claude reads the story** and its QA sub-task from Jira, through the Atlassian connector.
 2. **The build check.** Claude runs the Salesforce CLI to read the org's metadata and query its records. Read-only.
@@ -43,7 +43,7 @@ The approver works with Claude in chat: the Test Steps before step 2, the storyb
 | [docs/writing-test-steps.md](docs/writing-test-steps.md) | How to write a QA sub-task's Test Steps: from the story, not the build; Coverage; keeping steps simple; evidence tags; flows. Includes a template to paste into a ticket |
 | [docs/project-questions.md](docs/project-questions.md) | Every question to answer to set the kit up for your project, why each matters and where the answer goes. Claude runs it as an interview |
 | [docs/tech-stack.md](docs/tech-stack.md) | Each tool, what it does in the process, the version used, and the permissions it needs |
-| [docs/setup-guide.md](docs/setup-guide.md) | From a fresh Mac to a first rehearsed and recorded scenario: the order to set things up and how to confirm each one works |
+| [docs/setup-guide.md](docs/setup-guide.md) | From a fresh computer to a first rehearsed and recorded scenario: the order to set things up and how to confirm each one works |
 | [docs/gotchas.md](docs/gotchas.md) | What went wrong while the process was built, how it showed up, and the fix. Read it before your first run |
 | [docs/starter-prompt.md](docs/starter-prompt.md) | A prompt to paste into Claude Code in your project, and a block of QA working rules for your project's `CLAUDE.md` |
 | [templates/qa/](templates/qa/README.md) | Everything to copy into your project: the script that creates each tester's own test users from the personas you define, the build check, the data hygiene audit, the evidence index, the publish script and the full-resolution screenshot script |
@@ -60,7 +60,7 @@ Open the **Code** tab in the Claude desktop app, open your Salesforce project's 
 Download https://raw.githubusercontent.com/bbold-bb/salesforce-qa-kit/main/SETUP.md with your shell, read all of it, and follow it to set up the Salesforce QA Kit in this project.
 ```
 
-It checks what's on your Mac and installs what's missing (Git, Python with Polars, Node.js, the Salesforce CLI), keeps a copy of this kit at `~/salesforce-qa-kit`, signs you in to your sandbox, and then runs the starter prompt with you. Paste the same line later to update: it shows what changed in the kit and asks before bringing anything into your project.
+It checks what's on your computer and installs what's missing (Git, Python with Polars, Node.js, the Salesforce CLI), keeps a copy of this kit at `~/salesforce-qa-kit`, signs you in to your sandbox, and then runs the starter prompt with you. Paste the same line later to update: it shows what changed in the kit and asks before bringing anything into your project.
 
 Or install it as a Claude Code plugin, which also gives every project the QA skill. In the desktop app, add the marketplace `bbold-bb/salesforce-qa-kit` (owner/repo, no `www.` or `https://`), install the `salesforce-qa-kit` plugin, then open your project and run `/salesforce-qa-kit:setup`. In the terminal:
 
@@ -80,7 +80,7 @@ To set up by hand instead:
 
 - A Claude plan that includes Claude Code
 - A Salesforce sandbox where you're a System Administrator, with Login As turned on
-- A Mac (the screenshot helper uses macOS tools; the rest should work elsewhere but hasn't been tried)
+- macOS (the screenshot helper uses macOS tools; the rest should work elsewhere but hasn't been tried)
 - Jira, if Claude will read and write the QA sub-tasks
 
 The kit holds no passwords and stores no sessions. It reads the org's metadata and creates only the test users you approve and the test records its scenarios need.
@@ -97,7 +97,7 @@ What each tool is, what it does in this kit, and where to read more. The [setup 
 | Node.js | A free runtime that runs JavaScript and TypeScript outside a browser, with npm to install packages and npx to run them. | Playwright runs on it. Version 20 or later; nodejs.org shows the current long-term support version. | [About](https://nodejs.org/en/about), [nodejs.org](https://nodejs.org/) |
 | Salesforce CLI (`sf`) | Salesforce's command-line tool for working with orgs: signing in, querying data, and retrieving or deploying metadata. | Signs in to the sandbox, gives Playwright a one-time sign-in link so no password is stored, reads metadata for the build check and runs the queries. | [Salesforce CLI](https://developer.salesforce.com/tools/salesforcecli) |
 | SOQL | Salesforce Object Query Language: Salesforce's version of a SQL SELECT statement, for reading records from an org. | Behind every `[Query]` step and the query that confirms each scripted step. | [Reference](https://developer.salesforce.com/docs/platform/salesforce-soql-sosl/guide/sforce-api-calls-soql.html) |
-| Python | A free, general-purpose programming language. | Runs `build_check.py`, `test_users.py` and the data checks. Version 3.11 or later; the one built into macOS is older. | [python.org](https://www.python.org/), [Latest version](https://www.python.org/downloads/) |
+| Python | A free, general-purpose programming language. | Runs `build_check.py`, `test_users.py` and the data checks. Version 3.11 or later; the one some computers come with is older. | [python.org](https://www.python.org/), [Latest version](https://www.python.org/downloads/) |
 | Polars | A fast, free Python library for working with tables of data. | Compares what the ticket specifies with what the org has, row by row, checking values exactly as written. | [pola.rs](https://pola.rs/), [User guide](https://docs.pola.rs/) |
 | Git and GitHub | Git keeps a history of changes to a folder of files. GitHub hosts those repositories online for sharing and review through pull requests. | The kit lives on GitHub, setup copies it with Git, and your QA files are tracked in your project's repository. | [git-scm.com](https://git-scm.com/), [GitHub getting started](https://docs.github.com/en/get-started) |
 | Jira | Atlassian's tool for tracking work as tickets. | Holds the stories and QA sub-tasks with their Test Steps and Testing Feedback. With the Atlassian connector, Claude reads them and, after approval, writes to them. | [Jira](https://www.atlassian.com/software/jira) |
@@ -118,3 +118,4 @@ MIT, see [LICENSE](LICENSE). The two Playwright skills in `templates/claude-skil
 | 2026-12-11 | First public release |
 | 2026-12-12 | Review page videos fill the window; the QA skill's Audio cue says what the voice reads and how long new wording takes |
 | 2026-12-12 | Claude Code plugin marketplace and `/salesforce-qa-kit:setup`, which runs `SETUP.md` from the installed plugin; plugin 0.2.0 |
+| 2026-12-12 | General wording: "your computer" instead of "your Mac" in the README, setup guide, `SETUP.md`, gotchas, the data-flow diagram and the screenshot helper. macOS stays named only where it is a requirement or a step that exists only there |

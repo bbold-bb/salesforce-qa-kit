@@ -83,9 +83,9 @@ Problems you're likely to hit when you run QA on a Salesforce Service Cloud buil
 | --- | --- | --- |
 | The browser tool's screenshots are downscaled | Saved images were about 960 pixels wide, too blurry for evidence | Playwright saves at twice screen resolution (3200 pixels wide). For browser-tool sessions, `capture_chrome_window.sh` captures the Chrome window at full Retina resolution |
 | Screen Recording permission off | Window titles read blank and the capture found no window | Turn on Screen Recording for the app running the shell, in System Settings, Privacy & Security |
-| `sips` can't crop on current macOS | The crop step failed | The capture script crops in Swift with CoreGraphics |
+| `sips` can't crop on current system versions | The crop step failed | The capture script crops in Swift with CoreGraphics |
 | Chrome's "debugging this browser" banner | A dark bar across the top of every capture while Claude's browser tools were attached | The capture script finds the banner by its colour and trims it |
-| Chrome's toolbar height varies by machine | The capture script's default of 87 points was measured on one Mac, with one Chrome layout | Measure it once on your machine (window height less the page's `innerHeight`) and pass it to the capture script |
+| Chrome's toolbar height varies by machine | The capture script's default of 87 points was measured on one computer, with one Chrome layout | Measure it once on your machine (window height less the page's `innerHeight`) and pass it to the capture script |
 | Reruns overwrote earlier evidence | A failed attempt's screenshots and video were lost once a later attempt passed | Each attempt's evidence moves to `attempts/A<n>/` before the next attempt runs |
 | Duplicate test records in a round | Rerunning a scenario that creates records made a second set | A scenario refuses to create records if that round's already exist |
 | A duplicate rule blocks the next attempt | A contact created with the same email in an earlier attempt tripped the org's duplicate rule | Make values a matching rule checks unique per attempt |
