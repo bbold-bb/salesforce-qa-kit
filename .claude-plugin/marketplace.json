@@ -1,0 +1,12 @@
+{
+  "name": "salesforce-qa-kit",
+  "description": "Salesforce QA Kit, QA with Claude Code and Playwright",
+  "owner": { "name": "Ben Bolding" },
+  "plugins": [
+    {
+      "name": "salesforce-qa-kit",
+      "source": "./",
+      "description": "The kit's Salesforce Playwright QA skill, and a setup command that installs what's missing and sets QA up in your project"
+    }
+  ]
+}

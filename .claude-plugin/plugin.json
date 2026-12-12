@@ -1,9 +1,15 @@
 {
   "name": "salesforce-qa-kit",
-  "description": "Salesforce QA Kit, QA with Claude Code and Playwright: the kit's QA skill, with an eval suite for it",
-  "version": "0.1.0",
-  "author": { "name": "Ben Bolding" },
+  "description": "Salesforce QA Kit, QA with Claude Code and Playwright: the kit's QA skill, a setup command, and an eval suite for the skill",
+  "version": "0.2.0",
+  "author": {
+    "name": "Ben Bolding"
+  },
   "license": "MIT",
-  "skills": ["./templates/claude-skills/salesforce-playwright-qa"],
-  "experimental": { "evals": "evals" }
+  "skills": [
+    "./templates/claude-skills/salesforce-playwright-qa"
+  ],
+  "experimental": {
+    "evals": "evals"
+  }
 }

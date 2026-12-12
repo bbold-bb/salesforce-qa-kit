@@ -62,6 +62,14 @@ Download https://raw.githubusercontent.com/bbold-bb/salesforce-qa-kit/main/SETUP
 
 It checks what's on your Mac and installs what's missing (Git, Python with Polars, Node.js, the Salesforce CLI), keeps a copy of this kit at `~/salesforce-qa-kit`, signs you in to your sandbox, and then runs the starter prompt with you. Paste the same line later to update: it shows what changed in the kit and asks before bringing anything into your project.
 
+Or install it as a Claude Code plugin, which also gives every project the QA skill. In the desktop app, add the marketplace `bbold-bb/salesforce-qa-kit` (owner/repo, no `www.` or `https://`), install the `salesforce-qa-kit` plugin, then open your project and run `/salesforce-qa-kit:setup`. In the terminal:
+
+```text
+/plugin install salesforce-qa-kit --marketplace bbold-bb/salesforce-qa-kit
+```
+
+The setup command runs the same steps as the line above. The plugin can't put the harness in your project on its own: the harness lives in each project and is changed there, so setup copies it in from the reference copy at `~/salesforce-qa-kit`, whose history updates rely on.
+
 To set up by hand instead:
 
 1. Read [docs/how-test-steps-flow.md](docs/how-test-steps-flow.md) for the shape of the process, then [docs/gotchas.md](docs/gotchas.md).
@@ -108,3 +116,5 @@ MIT, see [LICENSE](LICENSE). The two Playwright skills in `templates/claude-skil
 | Date | Change |
 | --- | --- |
 | 2026-12-11 | First public release |
+| 2026-12-12 | Review page videos fill the window; the QA skill's Audio cue says what the voice reads and how long new wording takes |
+| 2026-12-12 | Claude Code plugin marketplace and `/salesforce-qa-kit:setup`, which runs `SETUP.md` from the installed plugin; plugin 0.2.0 |

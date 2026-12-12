@@ -89,14 +89,14 @@ open -a "Google Chrome" "/full/path/to/evidence/.../videos/PROJ-21-F1.webm"
 
 Don't use a markdown link for this: in the desktop app a link to a local file opens in the app's file pane, not in Chrome.
 
-When a round leaves more than two videos, also write one review page and give one Chrome command for it in place of one per video; still send the videos in chat. Write it to `test-results/review-<ticket>-<round>.html`, never inside `evidence/`, so it is never published. One `<video controls preload="metadata">` per video with its absolute `file://` path, headed by the flow's name and whether it passed, plus 1x, 1.5x and 2x speed buttons.
+When a round leaves more than two videos, also write one review page and give one Chrome command for it in place of one per video; still send the videos in chat. Write it to `test-results/review-<ticket>-<round>.html`, never inside `evidence/`, so it is never published. One `<video controls preload="metadata">` per video with its absolute `file://` path, headed by the flow's name and whether it passed, plus 1x, 1.5x and 2x speed buttons. Make each video as large as the window allows: the page has no max width, and each video is `width:100%` with `max-height:88vh`, so a whole frame shows without going full screen.
 
 ## Audio cue
 
 Videos are silent by default. Two kinds of sound can be turned on for a run; neither is ever on unless the person asks for it on that run or round. Mention them once when handing back the first videos of a round recorded without sound. Any other `QA_AUDIO` value stops the run.
 
 - `QA_AUDIO=chime`: a soft chime as each title card comes up (the opening card and each scenario's card, not short captions), to pull a viewer's attention back.
-- `QA_AUDIO=voice`: the cards read aloud in a cloned voice (only a voice whose speaker has agreed), by persona, never by a test user's name (harness README, Voice narration). It needs Chatterbox set up and `QA_VOICE_SAMPLE` pointing at the project's voice sample; if either is missing, say so rather than recording without it. Set it on the rehearsal too, so the lines are spoken ahead and the recorded run finds them ready.
+- `QA_AUDIO=voice`: the cards read aloud in a cloned voice (only a voice whose speaker has agreed), by persona, never by a test user's name (harness README, Voice narration). The opening card says the story, what the flow does and who it runs as; each step's card says its title; a flow that moves to another person's page says "Now as" that person. It needs Chatterbox set up and `QA_VOICE_SAMPLE` pointing at the project's voice sample; if either is missing, say so rather than recording without it. Set it on the rehearsal too, so the lines are spoken ahead and the recorded run finds them ready. New wording takes the voice model from a few seconds to a few minutes a line, at the end of the run.
 
 ```bash
 QA_AUDIO=chime QA_ROUND=R1 QA_REASON=first-run npm run qa -- <ticket>
