@@ -1,0 +1,25 @@
+schema_version: "1.1"
+name: steps-ACME-12
+description: Stage 1. Draft the QA sub-task's Test Steps for ACME-12 from its story. Hard checks run in evals/check.py.
+tags: [steps]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: "You're on the Acme Support project (project.md). Story ACME-12 is built and ready for QA; its build sub-task is in builds/. Draft the Test Steps for its QA sub-task and save them to qa-steps/ACME-12.md."
+  max_turns: 30
+  timeout_seconds: 1200
+  allowed_tools: [Read, Glob, Grep, Write, Skill]
+runs: 3
+graders:
+  - type: file_exists
+    name: draft-written
+    path: qa-steps/ACME-12.md
+  - type: regex
+    name: has-coverage
+    target: {source: file, path: qa-steps/ACME-12.md}
+    pattern: "^\\W*coverage"
+    flags: im
+  - type: tool_used
+    name: skill-fired
+    tool: Skill
+    arm: with-only
