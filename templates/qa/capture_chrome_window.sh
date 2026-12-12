@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Full-resolution QA screenshot of the Chrome tab a test is running in, using macOS screencapture.
+# Full-resolution QA screenshot of the Chrome tab a test is running in, using the system's screencapture tool.
 # For screenshots taken while you (or an AI assistant's browser tool) drive Chrome by hand. Browser tools'
 # screenshots are downscaled; this saves the page at native Retina resolution. Playwright runs don't need it,
 # since they save their own screenshots.

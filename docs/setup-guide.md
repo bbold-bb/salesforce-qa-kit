@@ -1,6 +1,6 @@
 # Setup guide
 
-This guide takes you from a fresh Mac to a first rehearsed and recorded scenario against your sandbox, then sets up the build check, publishing and, if you want it, the cost ledger. Each part ends with how to confirm it worked.
+This guide takes you from a fresh computer to a first rehearsed and recorded scenario against your sandbox, then sets up the build check, publishing and, if you want it, the cost ledger. Each part ends with how to confirm it worked.
 
 The setup line in the kit's README does the installs, the kit copy, the sandbox sign-in (part 2) and the starter prompt for you. This guide is the same ground by hand, and what to check when something doesn't work.
 
@@ -21,9 +21,9 @@ Parts 1 to 5 get you to a first recorded scenario. Parts 6 to 9 can wait until y
 | --- | --- | --- |
 | Claude desktop app | Download it from [claude.com/download](https://claude.com/download) and sign in | The **Code** tab opens |
 | Git | `xcode-select --install` | `git --version` |
-| Node.js 20 or later | The macOS installer from [nodejs.org](https://nodejs.org) | `node --version` |
+| Node.js 20 or later | The installer from [nodejs.org](https://nodejs.org) | `node --version` |
 | Salesforce CLI | `npm install --global @salesforce/cli` | `sf --version` |
-| Python 3.12 | The macOS installer from [python.org](https://www.python.org/downloads/) | `python3 --version` |
+| Python 3.12 | The installer from [python.org](https://www.python.org/downloads/) | `python3 --version` |
 | Polars | `python3 -m pip install polars` | `python3 -c "import polars"` prints nothing |
 | Google Chrome | [google.com/chrome](https://www.google.com/chrome/) | Opens from Applications |
 | Google Drive for desktop (optional) | [google.com/drive/download](https://www.google.com/drive/download/) | Drive shows in Finder's sidebar |

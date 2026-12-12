@@ -22,11 +22,11 @@ Then, before every command or download that will raise an approval prompt, say i
 
 ## 1. Detect
 
-1. Run `uname -sm`. `Darwin arm64` is a Mac with Apple Silicon, `Darwin x86_64` an Intel Mac. The kit is built and tested on macOS only: on anything else, say "This kit has only been set up on a Mac so far, so I'll stop here. The setup guide in the kit's docs folder lists what it needs." and stop.
+1. Run `uname -sm`. `Darwin arm64` is macOS on Apple Silicon, `Darwin x86_64` macOS on Intel. The kit is built and tested on macOS only: on anything else, say "This kit has only been set up on macOS so far, so I'll stop here. The setup guide in the kit's docs folder lists what it needs." and stop.
 2. Confirm the project folder. Run `pwd` and `git rev-parse --show-toplevel`. Ask one question: "I'll set QA up in <folder name>. Is that your project?" with the options "Yes", "No, I opened the wrong folder". On "No", say "Open your project's folder from the folder control under the prompt box, then paste the setup line again." and stop. If it isn't a git repository, say so in one line and carry on: the kit works without git, but the user should know their QA files won't be tracked.
 3. Check whether QA is already set up here: the project has a `.claude/skills/salesforce-playwright-qa/SKILL.md` and a folder with a `playwright/lib/salesforce.ts` (normally `qa/`). If both exist, this is an **update**: run steps 2 to 4, then go to step 8.
 
-Tell the user in one line what you found, for example "You're on a Mac with Apple Silicon, setting up QA in my-project for the first time."
+Tell the user in one line what you found, for example "Setting up QA in my-project for the first time."
 
 ## 2. Check everything, then ask once
 
@@ -50,7 +50,7 @@ Check again. Note the kit's commit (`git -C ~/salesforce-qa-kit rev-parse --shor
 
 ## 4. Tools
 
-Install in this order, since later ones use earlier ones. Before each installer that opens a window, say "The <name> installer will open. Click through it; it may ask for your own Mac password, which you type into the installer, not here." Then wait until the user says it finished.
+Install in this order, since later ones use earlier ones. Before each installer that opens a window, say "The <name> installer will open. Click through it; it may ask for your own computer password, which you type into the installer, not here." Then wait until the user says it finished.
 
 **Git.** Check: `git --version`. Fix: `xcode-select --install`, which opens Apple's installer for its command line tools.
 
@@ -78,7 +78,7 @@ curl -fsSL -o "$TMPDIR/node-$V.pkg" "https://nodejs.org/dist/$V/node-$V.pkg" &&
 open "$TMPDIR/node-$V.pkg"
 ```
 
-**Salesforce CLI.** Check: `sf --version`. Fix: open Salesforce's installer (`sf-x64.pkg` instead on an Intel Mac):
+**Salesforce CLI.** Check: `sf --version`. Fix: open Salesforce's installer (`sf-x64.pkg` instead on an Intel processor):
 
 ```
 curl -fsSL -o "$TMPDIR/sf.pkg" "https://developer.salesforce.com/media/salesforce-cli/sf/channels/stable/sf-arm64.pkg" &&
