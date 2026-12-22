@@ -33,7 +33,9 @@ Problems you're likely to hit when you run QA on a Salesforce Service Cloud buil
 | Retries hide flaky steps | Later scenarios use earlier scenarios' records, and an automatic retry would pass a flaky step silently | Run one worker, in order, with no retries. A rerun is a deliberate attempt with a reason |
 | Playwright's own traces and videos | Traces capture every page the browser opens, session included | Turn Playwright's video and screenshot settings off, and keep a trace only for a test that fails (`retain-on-failure`), in gitignored `test-results/`, never published. The tests save only the evidence each scenario declares |
 | The trace filmstrip takes over the evidence video | A trace with `screenshots: true` starts a screencast of its own, which would replace the one recording the evidence | Keep the trace's `screenshots` off. DOM and accessibility snapshots don't affect the video |
-| A run that dies at sign-in | A failed sign-in or manifest step leaves no scenario results, so counting it would only add an empty attempt | A run that stops before its first scenario isn't recorded as an attempt |
+| A run that dies before its first step | It saves no results, so the next attempt took the same number and could overwrite its manifest or reuse a record's name. On a round's first attempt it left a round that couldn't be tried again | Attempt numbers count past every run manifest as well as every saved attempt. The run summary lists only attempts that ran a step, so a number can be missing |
+| A soft check failed and the step passed | `expect.soft` doesn't throw, so the step was saved as a pass while Playwright reported the test as failed | `step()` counts the errors Playwright recorded, and a step with a failed soft check is a fail |
+| An alias can point at production | Setup checked for a sandbox once, and nothing checked again when a run started | Every run checks first and stops outside a sandbox or scratch org. `allowed-orgs.json` can also tie each alias to its org ID, and lets a Developer Edition org run |
 | Selectors break after Salesforce releases | Selectors on page position or Salesforce's internal markup break with each release | Find elements by role, label and name, the way a person reads the screen. Salesforce's UTAM is the fallback if label lookups keep breaking |
 
 ## Lightning pages
@@ -49,6 +51,12 @@ Problems you're likely to hit when you run QA on a Salesforce Service Cloud buil
 | New on a related list in a console | The form opened as a console subtab, not a modal, and the saved record opened another subtab that Lightning redrew while it loaded, so one close often missed | Fill the form inside the subtab, and retry closing a subtab until it's gone |
 | A picklist says it's open too early | The list reported itself open before its options took a click | Wait for the option, scroll to it, and reopen the list once if the click doesn't land |
 | A new record isn't searchable at once | A search for a record the script had just created found nothing | Wait until search finds it, with a time limit, before the step that searches |
+| A list's search box missed a new record | The list held the record, but its search box reads the search index, which can lag minutes behind | Read the list without searching and reload until the row shows (`listWithRow`) |
+| A record "wasn't on the list" | The list draws only its first rows, so a check that a record was gone passed though it was further down | Draw every row before checking one is absent (`drawAllRows`) |
+| Global search typed into the wrong box | A console had the Knowledge sidebar's search box on the page as well | Type only in the Search dialog (`globalSearch`) |
+| A second global search failed | After a search the button is named "Search: Billing", not "Search", and results still loading closed the dialog just after it opened | Match both names, and open the dialog again if it closed (`globalSearch`) |
+| Login As ends in Classic, still as the admin | Setup, Login Access Policies, "Administrators Can Log in as Any User" is off, as it can be in a Developer Edition org | An admin turns it on. The sign-in error names the setting |
+| A field that was never on the page | Queries showed the field was set and the build check showed it existed, but no one had placed it on the page | A screenshot per record type and persona for any page layout change |
 | A hidden section isn't on the page at all | A Dynamic Forms section hidden by a visibility rule isn't rendered, so it can't be "not visible" | Find the section by its heading and expect a count of zero |
 | Change Record Type's radio can't be checked | The real radio input is a hidden 1 by 1 pixel element | Click the option's label, as a user would, and confirm it's checked before Next |
 | A flow screen's data table radio | A one-row-selection table draws its own radio over the real one; a click only focuses the cell, and the row is selected with Space | Click the radio's position, press Space if it isn't checked, and confirm it's checked |
@@ -104,6 +112,7 @@ Problems you're likely to hit when you run QA on a Salesforce Service Cloud buil
 | The ledger holds cost figures | The evidence folder is often shared with people outside the QA team | The ledger stays on your machine. Only evidence goes to Drive |
 | Testing Feedback that explains the method | When stakeholders can read Jira, attempts or tool names invite questions about the testing rather than the result | Post only the final passing round: who it ran as, the result per step, the evidence and record links |
 | Sandbox email is off by default | A step that sent an email did nothing: new sandboxes set Access to Send Email to System email only | Turn email to All email right before the send and back straight after, in a browser context of its own so it's not in the video, and restore it if a step fails. Use `example.com` addresses only |
+| Flow errors email the admins | A step passed run after run while the flow behind it failed quietly and emailed an error each time | Check the mailbox after every run that uses a flow, and stop on any error email. `step()` also fails a step whose flow crashed (harness README, Flow error emails) |
 | The Deliverability page is a frame | Setup's Deliverability page runs in a frame, and a Lightning pop-up covered its Save | Open the frame's own page on the Setup domain directly, save, and read the value back after a reload |
 
 ## Test Steps and build checks
@@ -156,6 +165,7 @@ Problems you're likely to hit when you run QA on a Salesforce Service Cloud buil
 | Long conversations cost more per step | Each model call re-reads the whole conversation, so later steps in a long session cost more | Start a fresh session for each story |
 | Scripting looks expensive the first time | Scripting a story costs several times what one round costs by hand with a browser tool | Script stories that will be rerun. A story usually runs in more than one sandbox, so a script pays for itself by its third round |
 | Session logs repeat a model call | Claude Code writes one model call across several log lines, so tokens double-counted | `session_cost.py` dedupes by message ID |
+| A worktree session has its own log folder | `session_cost.py` said there was no log for a session that ran in a git worktree | It looks in the project's log folder, then its worktrees' |
 | Tool results look like prompts | The log records tool results as "user" lines, which would start the clock again | Only user text without a tool result counts as a prompt |
 | The last call falls outside the window | Log times have fractions of a second, so an end time on the minute missed the final call | The end of a window is inclusive. Add a second if in doubt |
 | A subagent on another model | A model missing from the price list would be costed wrongly | `session_cost.py` stops on any model not in `PRICES`. Check the prices against Anthropic's pricing page before you rely on them |

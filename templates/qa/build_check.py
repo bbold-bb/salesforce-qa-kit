@@ -15,11 +15,12 @@ space or a curly quote in an org value is a Mismatch, even when the value looks 
 
   python3 build_check.py PROJ-21 --retrieve <folder that holds package.xml> [--org my-partial-sandbox] [--verified "..."]
 
-The org comes from --org, else the SF_ORG environment variable, else DEFAULT_ORG below. Output goes next to this
+The org comes from --org, else the SF_ORG environment variable, else DEFAULT_ORG below. It must be a sandbox or scratch
+org, or a Developer Edition org listed in allowed-orgs.json (org_guard.py). For a read-only check after a production deployment, say so with --production. Output goes next to this
 file: <ticket>-build-check-<date>.md and the same rows as .json.
 
 What each check retrieves is in CHECKS. The worked example, PROJ-21, needs StandardValueSet:CaseOrigin and
-StandardValueSet:CaseStatus, and runs in any org on standard metadata. For example:
+StandardValueSet:CaseStatus, and runs in any sandbox or scratch org on standard metadata. For example:
 
   sf project retrieve start --metadata StandardValueSet:CaseOrigin StandardValueSet:CaseStatus \\
       --target-metadata-dir build-check-retrieve --unzip --target-org my-partial-sandbox
@@ -41,6 +42,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from data_hygiene import audit  # noqa: E402
+from org_guard import NotAllowed, require_sandbox  # noqa: E402
 
 # ---- Project settings: change these for your project --------------------------------------------------------------
 DEFAULT_ORG = "my-partial-sandbox"   # sf CLI alias of the org QA runs in; --org or SF_ORG overrides it
@@ -165,7 +167,12 @@ def main():
     ap.add_argument("--org", default=os.environ.get("SF_ORG", DEFAULT_ORG), help="sf CLI org alias (default: SF_ORG, else %(default)s)")
     ap.add_argument("--verified", default="not yet independently recomputed; don't quote its figures until it is",
                     help='The numbers-gate line, once an independent recompute matches, e.g. "figures verified 2026-01-05 by independent recompute"')
+    ap.add_argument("--production", action="store_true", help="The org is production, and a read-only check of it is intended")
     a = ap.parse_args()
+    try:
+        require_sandbox(a.org, a.production)
+    except NotAllowed as e:
+        raise SystemExit(str(e))
     if not (a.retrieve / "package.xml").exists():
         raise SystemExit(f"No package.xml in {a.retrieve}. Pass the retrieve folder that holds package.xml and the metadata folders.")
     spec, title, fn, source = CHECKS[a.ticket]

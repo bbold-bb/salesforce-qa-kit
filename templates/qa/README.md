@@ -11,14 +11,18 @@ Copy this folder into your project (for example as `qa/`), set the project setti
 
 | File | What it is |
 | --- | --- |
-| [build_check.py](build_check.py) | The build check: what a build ticket specifies against what the org has. Writes `<ticket>-build-check-<date>.md` and `.json` here. Ships with one worked example on Case Origin and Case Status that runs in any org |
+| [build_check.py](build_check.py) | The build check: what a build ticket specifies against what the org has. Writes `<ticket>-build-check-<date>.md` and `.json` here. Ships with one worked example on Case Origin and Case Status that runs in any sandbox or scratch org |
 | [data_hygiene.py](data_hygiene.py) | The hygiene audit: text-only CSV readers, a matching key, and an audit that flags trailing spaces, odd dashes and quotes, hidden whitespace and NA-like values. Run `python3 data_hygiene.py selftest` once after copying |
 | [value_quirks.py](value_quirks.py) | The allow list for the audit: values someone has checked and explained. Starts empty |
 | [evidence_index.py](evidence_index.py) | Writes a round's `evidence-index.csv`: the evidence each scenario needs and what the round folder has. Stops a publish when anything is missing |
 | [publish.sh](publish.sh) | Copies a reviewed, complete round and its newest build check to the QA Evidence folder in Google Drive. Refuses rehearsals. Never deletes anything there |
 | [shared_summary.py](shared_summary.py) | Writes the shared copy of a round's run summary for `publish.sh`: each step's result and what was seen, without the attempts, what changed between them or the test tooling |
 | [test_users.py](test_users.py) | Creates a tester's own test users from `playwright/personas.json`, named for the tester: plan, rehearse, apply, check, rollback (see the playwright README, Test users) |
-| `tests/` | Unit tests for `test_users.py` that need no org: `python3 -m unittest discover -s tests` |
+| [org_guard.py](org_guard.py) | Stops `build_check.py` and `test_users.py` unless the org is a sandbox or scratch org, or a Developer Edition org you listed. Playwright runs have the same check in `playwright/lib/orgGuard.ts` |
+| `allowed-orgs.json` | Optional. The only orgs QA may run in, `{ "<alias>": "<org ID>" }` (see the playwright README, Rehearse first) |
+| [how-we-qa.md](how-we-qa.md) | One page for anyone running QA here: the steps in order, where evidence goes, and a checklist before Done. Fill in the angle brackets |
+| [qa-ticket-template.md](qa-ticket-template.md) | The Description and Testing Feedback to paste into a QA sub-task |
+| `tests/` | Unit tests for the Python scripts that need no org: `python3 -m unittest discover -s tests` |
 | [playwright/](playwright/README.md) | The click-through scenarios: sign-in and Login As, rehearsals, flows, screenshots, video, the run summary and the ledger rows, with a spec template and an example on the standard Case object |
 | `capture_chrome_window.sh` | Full-resolution screenshots of the test's Chrome window (documented in its own header) |
 | `environment-tickets.json` | Optional. Maps the primary org's QA sub-tasks to another org's, when each environment has its own (see the playwright README, Rounds and attempts) |
@@ -30,7 +34,8 @@ Copy this folder into your project (for example as `qa/`), set the project setti
 | Setting | Where | Default |
 | --- | --- | --- |
 | The org QA runs in | `--org`, else `SF_ORG`, else `DEFAULT_ORG` in `build_check.py` | `my-partial-sandbox` |
-| Who to test as, and the access each holds | `playwright/personas.json` (shared, committed) | two examples on Standard User |
+| Who to test as, and the access each holds | `playwright/personas.json` (shared, committed) | three examples on Standard User |
+| The orgs QA may run in | `allowed-orgs.json` (optional, needed for a Developer Edition org) | any sandbox or scratch org |
 | This machine's test users | `playwright/test-users.local.json` (gitignored; `test_users.py --apply` writes it) | none; a run stops and says what to run |
 | Playwright settings (org alias, record prefix, evidence folder, time zone, ledger on or off) | `playwright/lib/config.ts` | see the playwright README |
 | Jira project key and Sprint field (ledger add-on) | `JIRA_PROJECT` and `SPRINT` in `ledger/jira_snapshot.py` | `PROJ`, `customfield_10020` |
@@ -46,6 +51,8 @@ sf project retrieve start --metadata StandardValueSet:CaseOrigin StandardValueSe
     --target-metadata-dir build-check-retrieve --unzip --target-org my-partial-sandbox
 python3 build_check.py PROJ-21 --retrieve <the folder in build-check-retrieve that holds package.xml>
 ```
+
+The org must be a sandbox or scratch org, or a Developer Edition org listed in `allowed-orgs.json`. For a read-only check after a production deployment, add `--production`.
 
 Results are **Match**, **Mismatch** or **Recorded**. Recorded is for a ticket that states a behaviour rather than a value, such as a validation rule's formula: the org's value is shown for the reader, and a QA scenario shows the behaviour. The summary counts only compared rows.
 

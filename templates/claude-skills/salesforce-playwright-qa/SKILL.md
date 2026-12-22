@@ -9,7 +9,7 @@ The harness is in `<harness path>` (for example `qa/playwright/`; the setup step
 
 ## Before writing or fixing a spec
 
-0. For a new story, the QA sub-task's Test Steps come first: draft them from the story's acceptance criteria (not the build sub-task), as flows with a user, criterion and evidence tag on each step and a Coverage section, and get the approver's go on the text before writing the spec (README, Adding a story; the kit's `docs/writing-test-steps.md`).
+0. For a new story, the QA sub-task's Test Steps come first: draft them from the story's acceptance criteria (not the build sub-task), as flows with a user, criterion and evidence tag on each step and a Coverage section, and get the approver's go on the text before writing the spec (README, Adding a story; the kit's `docs/writing-test-steps.md`). If the build adds or moves fields, sections or actions on a record page, the steps include a `[Screenshot]` for each record type it shows on, as each persona who uses the page.
 1. Read the README sections **Console and report patterns**, **Navigation and list views** and **Adding a story**.
 2. Start a new spec from `templates/story.spec.ts`, not from an older spec: older ones can predate a rule. Copy the approved steps and their evidence tags into `SCENARIOS` word for word.
 3. Use the helpers in `lib/salesforce.ts` rather than writing the interaction again:
@@ -21,6 +21,11 @@ The harness is in `<harness path>` (for example `qa/playwright/`; the setup step
 | A second user in the same video | `switchUser`; `clearOrgBrowserData` first if the user's access changed mid-run |
 | A page by URL when getting there isn't under test | `appPath`, `listViewPath`, `reportPath`, `recordPath`, then `goTo` |
 | A list view in table view, narrowed to the round's QA records, and a row in it | `tableView`, `listSearch`, `listGrid`, `listRow` |
+| A record made or changed moments ago, on a list or gone from it (the list's search can lag minutes behind) | `listWithRow`; `drawAllRows` before any check that a row is absent |
+| Global search | `globalSearch` |
+| A screenshot that has to show who ran it, after opening a page by URL | `confirmSignedInAs` |
+| Test data in place before a step: a changed record, a Knowledge article | `updateRecord`, `createArticle`, `archiveTestArticle` |
+| A chat run's start, and a manager monitoring a chat (README, Chat) | `chatIsClear`, `monitorChat`, `openMonitoredChat` from `lib/chat` |
 | A picklist value, the values it offers, a lookup | `pickValue`, `picklistOptions`, `pickLookup` |
 | A related list, its New form, a row (table or card), a row action | `relatedList`, `newFromRelatedList`, `relatedRow`, `rowAction` |
 | Console subtabs | `closeSubtab`, `selectSubtab` |
@@ -54,6 +59,8 @@ Never find out how a screen behaves inside a recorded round. In this order:
    Report once at the end, with a table of the attempts: where each failed, the fix, and whether it got further.
 5. Show the approver `storyboard.md` from the last green rehearsal, with its screenshots, and get their go on the card wording and framing.
 6. Record once: the real round with its real reason. If it fails on the script, fix it and go back to step 2 before another recorded attempt.
+
+**Flow errors stop the ticket's runs.** A flow that fails emails an error to an admin, sometimes even when it catches the error and the step passes (README, Flow error emails). Before the first run, list the steps where a flow is expected to refuse or fail, read what the flow does there, and run those once. After every run that uses a flow, check the mailbox from the time on the run's CHECK EMAIL line, or ask the person to if you can't read it, and wait for the answer before running again. On any error email, or a step that fails with "STOP, flow error", don't rerun: find the cause and take it to the approver with a suggested fix.
 
 **One run at a time, rehearsal or recorded.** Every run takes a lock before any spec starts. If another run holds it, yours names that run and waits up to 30 minutes (`QA_WAIT=<minutes>` changes it, `QA_WAIT=0` stops at once), so start it in the background and don't watch `ps`. Never delete the lock. The CLI below doesn't take it: don't use the CLI as a test user while a run is going.
 
@@ -105,6 +112,7 @@ QA_AUDIO=voice QA_VOICE_SAMPLE=<sample.wav> QA_ROUND=R0 QA_REASON=rehearsal npm 
 
 ## Rules
 
+- **Sandboxes only.** A run, `test_users.py` and `build_check.py` stop on any org that isn't a sandbox, a scratch org or a Developer Edition org listed in `allowed-orgs.json`. Don't work around it or add an org to `allowed-orgs.json` yourself: say what it reported. `build_check.py --production` is only for a read-only check the person asked for.
 - **Traces and `.playwright-cli/` stay on this machine.** They hold the page, the network and the session. Never publish, attach or commit them; both are gitignored.
 - **No Playwright Test Agents healer, and no `test.skip`, `test.fixme` or loosened check to make a run pass.** A script change is a `QA_REASON=script-fix` attempt that is rerun and reviewed like any other.
 - **Never type a test user's name in a spec** outside `testUser(...)`: titles, cards, queries and expected owners use its result. Don't change `test-users.local.json` partway through a recorded round. If a run says there are no test users, show the person the `test_users.py` plan; creating users is their call.

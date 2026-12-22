@@ -21,7 +21,10 @@ absent when not run, "evidence": ["screenshot", "video"]}, ...]}.
 import csv, json, re, sys
 from pathlib import Path
 
-KINDS = {"screenshot": ("screenshots", r"[a-z]?\.png"), "video": ("videos", r"\.webm"), "query": ("queries", r"[a-z]?\.json")}
+# A screenshot or query file can have more after the step: a letter (S5a), or words (S8-billing-agent), as in
+# keepEarlierEvidence in evidence.ts. A video is named for its step or flow alone.
+PART = r"(?:[a-z]|-[A-Za-z0-9-]+)?"
+KINDS = {"screenshot": ("screenshots", PART + r"\.png"), "video": ("videos", r"\.webm"), "query": ("queries", PART + r"\.json")}
 
 
 def index(round_dir: Path):

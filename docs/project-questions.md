@@ -17,6 +17,8 @@ How Claude runs it:
 | What path does a build take through environments (for example partial sandbox, then full sandbox, then UAT, then production)? | Decides which environments get a QA sub-task, and whether each one gets a recorded round or a build check and a rehearsal only | `CLAUDE.md` rule "Testing path"; a per-environment QA plan when you reach the second environment |
 | What are the aliases of the later sandboxes? | Runs there use `SF_ORG=<alias>`, and evidence folders are named by org | Each run's `SF_ORG`; `ORG_PREFIX_TO_DROP` in `config.ts` if the aliases share a prefix |
 | Is production ever in scope for QA? | The kit is built for sandboxes. Login As, test records and email changes don't belong in production | `CLAUDE.md`: "QA never runs against production" unless you decide otherwise |
+| Should QA be limited to named orgs, each tied to its org ID? | Every run already stops outside a sandbox or scratch org. A list also stops an alias that points at the wrong sandbox, and it's the only way to run in a Developer Edition org | `allowed-orgs.json` in the qa folder; no file if not |
+| Who gets an email when a flow fails in the QA org, and who can check that mailbox? | A failing flow emails its last modifier or the Apex exception recipients, sometimes even when the step passes. Runs stop on any such email | `CLAUDE.md` rule "Flow errors stop the runs"; `how-we-qa.md` |
 | What time zone does the team work in? | Dates in folder names, run summaries and the ledger use it, so a late run doesn't land in tomorrow's folder | `TIME_ZONE` (`QA_TZ`) in `config.ts`; `QA_TZ` for the ledger add-on |
 
 ## 2. Jira project and fields
@@ -38,9 +40,9 @@ How Claude runs it:
 | --- | --- | --- |
 | Who owns the story (description, user story, acceptance criteria)? | No one else edits those fields; a change is proposed in a comment | `CLAUDE.md`, by role |
 | Who approves the QA sub-task's Test Steps before any script is written? | The script implements that approved text, so this is the main handoff (see [how-test-steps-flow.md](how-test-steps-flow.md)) | `CLAUDE.md` "Test Steps first" rule |
-| Who watches the videos and approves the storyboard before a recorded run, and the evidence before it's shared? | First of the two human approvals | `CLAUDE.md` approvals rule |
+| Who watches the videos and approves the storyboard before a recorded run, and the evidence before it's shared? | The second and third of the four approvals, after the Test Steps | `CLAUDE.md` approvals rule |
 | When a second tester runs QA, is their own review of their videos and Testing Feedback enough, or does the approver review those too? | With two or more testers, waiting on one approver holds up passing rounds. The default is that the approver reviews everything | `CLAUDE.md` approvals rule |
-| Who approves the exact Testing Feedback text before it goes to Jira? | Second approval. Often the same person as above | `CLAUDE.md` approvals rule |
+| Who approves the exact Testing Feedback text before it goes to Jira? | The last of the four approvals. Often the same person as above | `CLAUDE.md` approvals rule |
 | Who builds (the Salesforce Admin), and do they run their own smoke test? | The build sub-task's spec feeds the build check; the builder's smoke test is separate from QA | `CLAUDE.md` QA rules |
 | Who settles an unclear evidence tag? | Each answer becomes a row in the decided-cases table | Harness README, Adding a story; [writing-test-steps.md](writing-test-steps.md) |
 

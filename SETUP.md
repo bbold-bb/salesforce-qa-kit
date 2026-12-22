@@ -101,7 +101,7 @@ Check each again after its fix.
 sf org login web --alias <alias> --instance-url <the My Domain address, or https://test.salesforce.com>
 ```
 
-**Check again** with `sf org display -o <alias> --json`. Then make sure it's a sandbox, since QA never runs in production: `sf data query -o <alias> -q "SELECT IsSandbox FROM Organization" --json` returns `true`. If it returns `false`, say so and ask for a sandbox instead.
+**Check again** with `sf org display -o <alias> --json`. Then make sure it's a sandbox, since QA never runs in production: `sf data query -o <alias> -q "SELECT IsSandbox FROM Organization" --json` returns `true`. If it returns `false`, say so and ask for a sandbox instead. The one exception is a Developer Edition org they want to practise in (`SELECT OrganizationType, Id FROM Organization` says `Developer Edition`): with their yes, add its alias and ID to `allowed-orgs.json` in the qa folder once step 7 has created it, because every run stops there until it's listed.
 
 Note the alias: step 7 uses it.
 

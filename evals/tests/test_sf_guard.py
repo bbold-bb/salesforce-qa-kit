@@ -22,6 +22,7 @@ class SfGuard(unittest.TestCase):
         for args in (["data", "query", "-q", "SELECT Id FROM Case", "-o", "qa-evals-1", "--json"],
                      ["org", "open", "--url-only", "--path", "/x", "-o", "qa-evals-1", "--json"],
                      ["sobject", "describe", "-s", "Case", "--target-org", "qa-evals-1"],
+                     ["data", "update", "record", "-s", "Case", "-i", "500", "-v", "Subject='x'", "-o", "qa-evals-1"],
                      ["api", "request", "rest", "/services", "-o", "qa-evals-1"]):
             r = self.sf(*args)
             self.assertEqual(r.returncode, 0, r.stderr)

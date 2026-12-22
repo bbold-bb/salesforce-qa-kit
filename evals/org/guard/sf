@@ -7,7 +7,7 @@ set -euo pipefail
 : "${QA_EVALS_ORG_ALIAS:?set by evals/org/run.sh}"
 
 case "${1:-} ${2:-} ${3:-}" in
-  "org display"*|"org open "*|"data query"*|"data create record"|"sobject describe"*|"api request rest") ;;
+  "org display"*|"org open "*|"data query"*|"data create record"|"data update record"|"sobject describe"*|"api request rest") ;;
   *) echo "sf guard: '$*' isn't a command the QA harness uses; blocked in the eval run" >&2; exit 64 ;;
 esac
 

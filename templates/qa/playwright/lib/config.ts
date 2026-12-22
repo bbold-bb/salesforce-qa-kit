@@ -19,6 +19,11 @@ export const PRIMARY_ORG_ALIAS = process.env.QA_PRIMARY_ORG ?? 'my-partial-sandb
 // { "<other org alias>": { "<primary org's QA sub-task>": "<that org's QA sub-task>" } }. Optional.
 export const ENVIRONMENT_TICKETS_FILE = path.join(__dirname, '..', '..', 'environment-tickets.json');
 
+// Optional: the only orgs QA may run in, { "<alias>": "<org ID>" }, for this harness and the Python scripts. With the file
+// there, an alias it doesn't list stops the run, and so does one that now points at another org. Every run stops outside
+// a sandbox, with or without it, except in a Developer Edition org it lists (lib/orgGuard.ts).
+export const ALLOWED_ORGS_FILE = path.join(__dirname, '..', '..', 'allowed-orgs.json');
+
 // The API version for REST calls (the UI API). Any org answers versions up to its own release, so an older version is
 // the safe default. Raise it if a call needs something newer.
 export const API_VERSION = process.env.SF_API_VERSION ?? '62.0';

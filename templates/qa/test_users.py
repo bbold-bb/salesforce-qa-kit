@@ -16,7 +16,7 @@ and get this machine's user for it.
 
 --persona Agent (repeatable) limits any of these to some of the entries.
 
-Sandboxes and scratch orgs only. No password is set and no email is sent: QA signs in with Login As, and users are
+Sandboxes and scratch orgs only, or a Developer Edition org listed in allowed-orgs.json. No password is set and no email is sent: QA signs in with Login As, and users are
 inserted with the new user email off (a sandbox on "System email only" would otherwise let it out). Safe to rerun: what a
 user already has is left alone, and what's missing is added. Access the file doesn't list is never removed; --check
 reports it. Salesforce users can't be deleted, so --rollback deactivates them, and --apply later brings them back.
@@ -25,6 +25,9 @@ import argparse, json, os, re, subprocess, sys, tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import org_guard  # noqa: E402
+
 PERSONAS = HERE / "playwright" / "personas.json"
 SETTINGS = HERE / "playwright" / "test-users.local.json"
 EMAIL_DOMAIN = "example.com"
@@ -433,9 +436,11 @@ def main(argv=None):
     if not a.org:
         raise Stop("Give the sandbox's alias with --org, or set SF_ORG")
     org = Org(a.org)
-    info = org.q("SELECT Id, IsSandbox FROM Organization")[0]
-    if not info["IsSandbox"]:
-        raise Stop(f"{a.org} isn't a sandbox or scratch org. Test users are never created anywhere else")
+    info = org.q("SELECT Id, IsSandbox, OrganizationType FROM Organization")[0]
+    try:
+        org_guard.check(a.org, info["Id"], info["IsSandbox"], org_type=info.get("OrganizationType"))
+    except org_guard.NotAllowed as e:
+        raise Stop(str(e))
     if a.from_user:
         if not a.as_key:
             raise Stop("Give the entry a name with --as, for example --as Agent")

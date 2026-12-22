@@ -50,11 +50,12 @@ If you'd rather use the terminal, install the CLI with `curl -fsSL https://claud
 1. Run `sf org login web --alias my-partial-sandbox --instance-url https://test.salesforce.com`, and sign in in the browser window it opens. Use your own alias; the templates read it from `SF_ORG`.
 2. Run `sf org display --target-org my-partial-sandbox`.
 
-The display shows your username and a Connected status. Every script uses this session, so nothing stores a password.
+The display shows your username and a Connected status. QA runs only in a sandbox or scratch org. To practise in a Developer Edition org, sign in with `--instance-url https://login.salesforce.com` and add it to `qa/allowed-orgs.json` once you've copied the templates (part 4). Every script uses this session, so nothing stores a password.
 
 ## 3. Prepare the sandbox
 
 1. In Setup, enter **Login Access Policies** in Quick Find, select **Administrators Can Log in as Any User**, and save.
+
 Test users come after the templates are copied (part 5).
 
 ## 4. Copy the templates into your project
@@ -68,7 +69,7 @@ Test users come after the templates are copied (part 5).
 
 Each tester has users of their own, named for them, so two people can test in one sandbox. How it works is in [templates/qa/playwright/README.md](../templates/qa/playwright/README.md), Test users.
 
-1. Fill in `qa/playwright/personas.json`: one entry for each person the stories are about, with the access that person holds. Keep one entry on a persona's base access only, so the plain persona gets tested. To try the kit first, leave the two examples as they are.
+1. Fill in `qa/playwright/personas.json`: one entry for each person the stories are about, with the access that person holds. Keep one entry on a persona's base access only, so the plain persona gets tested. To try the kit first, leave the three examples as they are.
 2. From `qa/`, read the plan: `python3 test_users.py --org my-partial-sandbox --tester "<your name>"`. It stops if the org doesn't have something the file names, or if there aren't enough licenses.
 3. Run the same command with `--rehearse`, which creates everything and undoes it, then with `--apply`, then with `--check`.
 4. From the Users list, click **Login** next to one of your test users. If the **Login** link shows, Login As is on. Open the app the stories expect, so it's the one the user lands in, and log out back to your admin user.
@@ -87,7 +88,7 @@ The recorded run prints each scenario's result. `qa/evidence/` now has a round f
 
 ## 7. Run a build check
 
-The build check compares a ticket's spec with the org's metadata, read-only. The example check works on standard Case metadata, so it runs in any org.
+The build check compares a ticket's spec with the org's metadata, read-only. The example check works on standard Case metadata, so it runs in any sandbox or scratch org.
 
 1. From `qa/`, retrieve the two value sets the example check reads:
    `sf project retrieve start --metadata StandardValueSet:CaseOrigin StandardValueSet:CaseStatus --target-metadata-dir build-check-retrieve --unzip --target-org my-partial-sandbox`

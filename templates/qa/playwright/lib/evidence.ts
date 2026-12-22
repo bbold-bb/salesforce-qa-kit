@@ -3,7 +3,7 @@ import path from 'path';
 import { execFileSync } from 'child_process';
 import { Page, test } from '@playwright/test';
 import { ORG_ALIAS, ORG_PREFIX_TO_DROP, EVIDENCE_DIR, TIME_ZONE, LEDGER_ENABLED } from './config';
-import { openPages, setupChangesSince, setRunTicket, signedInNow, signedInOn, signInsSoFar } from './salesforce';
+import { flowCrashesSince, openPages, setupChangesSince, setRunTicket, signedInNow, signedInOn, signInsSoFar } from './salesforce';
 import { cardShown, cutVideos, sayNow, videoPart, videoStarted, videoStopped } from './videoCuts';
 import { TestUserSet, spokenPersona, testUserSet, usersDiffer } from './testUsers';
 
@@ -54,6 +54,9 @@ export type ScenarioResult = Scenario & {
   // carries the attempt number (A7) still reads as the same point.
   failedAt?: string;
   history?: { attempt: number; passed?: boolean; seconds?: number; failedAt?: string }[];
+  // Set when a flow crashed during the step, even if the step also failed for another reason. No run of the ticket should
+  // follow until the cause is known, so finishRun says STOP for it whatever else the step did.
+  flowCrash?: string;
 };
 
 type Attempt = {
@@ -123,8 +126,8 @@ export function openRun(opts: { ticket: string; epicFolder: string; ticketFolder
   let store: Store;
   if (reason === REHEARSAL) {
     // Outside the ticket's folder, so it is never taken for a round, compared with as the last run, or published.
-    // Rehearsals of one script share the folder, and each is the next attempt, so a script's "first attempt creates
-    // the records" logic works as it does in a real round.
+    // Rehearsals of one script share the folder, and each is the next attempt, so a script that
+    // creates its records only if they aren't there yet, by name, works as it does in a real round.
     dir = path.join(EVIDENCE, 'rehearsal', opts.ticketFolder, `${ORG_SHORT} ${REHEARSAL_ROUND}`);
     const saved = path.join(dir, 'results.json');
     store = fs.existsSync(saved) ? JSON.parse(fs.readFileSync(saved, 'utf8')) : { header: [], attempts: [], results: [] };
@@ -136,7 +139,9 @@ export function openRun(opts: { ticket: string; epicFolder: string; ticketFolder
       );
     }
     dir = path.join(ticketDir, existing);
-    store = JSON.parse(fs.readFileSync(path.join(dir, 'results.json'), 'utf8'));
+    // A first attempt that failed in beforeAll left the folder without results, so the round has no saved attempt yet.
+    const saved = path.join(dir, 'results.json');
+    store = fs.existsSync(saved) ? JSON.parse(fs.readFileSync(saved, 'utf8')) : { header: [], attempts: [], results: [] };
   } else {
     if (ATTEMPT_REASONS.includes(reason)) {
       throw new Error(`Nothing to try again: ${round} hasn't run in ${ORG_SHORT}. Use a new-round reason: ${ROUND_REASONS.join(', ')}`);
@@ -154,7 +159,10 @@ export function openRun(opts: { ticket: string; epicFolder: string; ticketFolder
   }
   fs.mkdirSync(path.join(dir, 'screenshots'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'videos'), { recursive: true });
-  const attempt = store.attempts.length + 1;
+  // An attempt that failed before any scenario ran (in beforeAll) saved no results, but it did write its run manifest and
+  // may have made records named for it. So the next number is past every manifest as well as every saved attempt.
+  const used = fs.readdirSync(dir).map((f) => Number(/^run-manifest-A(\d+)\.json$/.exec(f)?.[1] ?? 0));
+  const attempt = Math.max(0, ...store.attempts.map((a) => a.attempt), ...used) + 1;
   current = {
     ticket, title: opts.ticketFolder, specFile: path.relative(path.join(__dirname, '..'), opts.specFile), round, dir, ticketDir,
     attempt, reason, note: process.env.QA_NOTE ?? '', started, runId: `${ticket}-${round}-A${attempt}`, store,
@@ -204,7 +212,8 @@ async function failureSnapshot(r: ScenarioResult, error: string) {
 export function keepEarlierEvidence(run: Run, scenarioId: string) {
   if (run.attempt === 1) return;
   const from = run.store.results.find((r) => r.id === scenarioId || r.flow === scenarioId)?.attempt ?? run.attempt - 1;
-  const pattern = new RegExp(`^${run.ticket}-${scenarioId}[a-z]?\\.(png|webm|json)$`);
+  // A letter (S5a) or words (S8-billing-agent) can follow the step, as in ../../evidence_index.py.
+  const pattern = new RegExp(`^${run.ticket}-${scenarioId}(?:[a-z]|-[A-Za-z0-9-]+)?\\.(png|webm|json)$`);
   for (const kind of ['screenshots', 'videos', 'queries']) {
     const src = path.join(run.dir, kind);
     if (!fs.existsSync(src)) continue;
@@ -230,32 +239,74 @@ export function startFlow(run: Run, scenarios: Scenario[], flow: string, results
   return out;
 }
 
-// Runs one step of a flow and records its result and time. A failure is recorded and stops the flow.
+// A flow that fails makes Salesforce email an error to whoever last changed it, or to the org's Apex exception recipients
+// (README.md, Flow error emails). So a step whose flow crashed fails, even if the screen looked right, which stops the
+// spec's flow before it can crash again. It covers the test users signed in during the step. If the org can't be asked,
+// the run says so once and the step stands on its own checks.
+const FLOW_CRASH = 'STOP, flow error:';
+let crashCheckFailed = false;
+function stopOnFlowCrash(r: ScenarioResult, started: number, users: string[]) {
+  let crashes: ReturnType<typeof flowCrashesSince> = [];
+  try {
+    crashes = flowCrashesSince(new Date(started).toISOString(), users);
+  } catch (e) {
+    if (!crashCheckFailed) console.log(`\nCouldn't check for flow errors, so only the mailbox shows them in this run: ${String((e as Error).message).split('\n')[0]}`);
+    crashCheckFailed = true;
+  }
+  if (!crashes.length) return;
+  r.flowCrash = `${FLOW_CRASH} ${crashes.length} during ${r.id}, each sending an error email. Don't rerun until the cause is known. ` +
+    crashes.map((c) => `${c.flow} as ${c.user}: ${c.error}`).join('; ');
+  throw new Error(r.flowCrash);
+}
+
+// An error's message as evidence can hold it: no colour codes, and no one-time sign-in URL, which a failed sign-in can
+// carry in its message (frontdoor or singleaccess).
+const readable = (message: string) => message.replace(/\x1b\[[0-9;]*m/g, '')
+  .replace(/https:\/\/[^\s)]*(frontdoor|singleaccess)[^\s)]*/g, '<one-time sign-in URL removed>');
+
+// Records why a step failed: every message in what was seen, the first one as the point it failed at, and a snapshot.
+async function recordFailure(r: ScenarioResult, messages: string[]) {
+  const first = messages[0];
+  const waiting = first.split('\n').find((l) => /waiting for /.test(l))?.trim() ?? '';
+  r.failedAt = `${first.split('\n')[0]} ${waiting}`.replace(/\d+/g, '#');
+  for (const m of messages) {
+    r.seen.push(`Failed: ${m.split('\n')[0]}`);
+    board(`- **Failed here:** ${m.split('\n')[0]}`);
+  }
+  // The snapshot's heading keeps the locator and what was expected, which sit on the message's next lines.
+  await failureSnapshot(r, first.split('\n').filter((l) => l.trim()).slice(0, 8).join('\n# '));
+}
+
+// Runs one step of a flow and records its result and time. A failure is recorded and stops the flow. A soft check
+// (expect.soft) that fails doesn't throw, so those are counted: the step fails, and the flow carries on.
 // It runs as a boxed Playwright step, so a trace or report lists the flow's steps by scenario ID and a failure
 // points at the step in the spec rather than inside a helper.
 export async function step(r: ScenarioResult, body: () => Promise<void>) {
   const started = Date.now();
   const before = signedInNow();
   const signIns = signInsSoFar().length;
+  const errorsBefore = test.info().errors.length;
+  const ranAs = () => [...new Set([...before, ...signInsSoFar().slice(signIns)])].sort();
+  const softFailures = () => test.info().errors.slice(errorsBefore).map((e) => readable(e.message ?? String(e.value)));
   board(`\n## ${r.id} ${r.title}\n\nExpected: ${r.expected}\n`);
   try {
     await test.step(`${r.id} ${r.title}`, body, { box: true, subtitle: `Expected: ${r.expected}` });
-    r.passed = true;
+    stopOnFlowCrash(r, started, ranAs());
+    const soft = softFailures();
+    r.passed = !soft.length;
+    if (soft.length) await recordFailure(r, soft);
   } catch (e) {
     r.passed = false;
-    // A failed sign-in can carry the one-time frontdoor or singleaccess URL in its message; it never reaches evidence.
-    const message = String((e as Error).message).replace(/\x1b\[[0-9;]*m/g, '')
-      .replace(/https:\/\/[^\s)]*(frontdoor|singleaccess)[^\s)]*/g, '<one-time sign-in URL removed>');
-    const error = message.split('\n')[0];
-    const waiting = message.split('\n').find((l) => /waiting for /.test(l))?.trim() ?? '';
-    r.failedAt = `${error} ${waiting}`.replace(/\d+/g, '#');
-    r.seen.push(`Failed: ${error}`);
-    board(`- **Failed here:** ${error}`);
-    // The snapshot's heading keeps the locator and what was expected, which sit on the message's next lines.
-    await failureSnapshot(r, message.split('\n').filter((l) => l.trim()).slice(0, 8).join('\n# '));
+    const message = readable(String((e as Error).message));
+    // The step's own error comes first; a flow that crashed as well is listed after it.
+    if (!message.startsWith(FLOW_CRASH)) {
+      try { stopOnFlowCrash(r, started, ranAs()); } catch { /* saved on the step, as r.flowCrash */ }
+    }
+    const crash = r.flowCrash && r.flowCrash !== message ? [r.flowCrash] : [];
+    await recordFailure(r, [message, ...crash, ...softFailures().filter((m) => m !== message)]);
     throw e;
   } finally {
-    r.ranAs = [...new Set([...before, ...signInsSoFar().slice(signIns)])].sort();
+    r.ranAs = ranAs();
     r.seconds = Math.round((Date.now() - started) / 1000);
   }
 }
@@ -594,7 +645,7 @@ export function finishRun(
       const h = r.history ?? [];
       let fails = 0;
       for (let i = h.length - 1; i >= 0 && h[i].passed === false; i--) fails++;
-      if (!fails) continue;
+      if (!fails || r.flowCrash) continue; // a flow crash says STOP below, never KEEP GOING
       const last = h[h.length - 1];
       const prev = h[h.length - 2];
       const take = 'Take the step to the approver with what the page showed (failures/) and the options, such as another way to do it or proving it by query.';
@@ -607,6 +658,10 @@ export function finishRun(
       }
     }
   }
+
+  for (const r of fresh) if (r.flowCrash) console.log(`\n${r.flowCrash}`);
+  console.log(`\nCHECK EMAIL before the next run: look for "An error occurred with your ... flow" since ${localText(run.started)}. ` +
+    'If there are any, stop and find the cause (README.md, Flow error emails).');
 
   if (!LEDGER_ENABLED) return;
   const sprint = jiraItem(run.ticket)?.sprint ?? '';

@@ -39,6 +39,24 @@ export function createRecord(sobject: string, values: Record<string, string>): s
   return sf(['data', 'create', 'record', '-s', sobject, '-v', pairs]).id;
 }
 
+// Updates one record through the API, as the signed-in admin. For test data a step needs in place, such as giving a
+// record a flow put in a queue to the user the step runs as.
+export function updateRecord(sobject: string, id: string, values: Record<string, string>) {
+  const pairs = Object.entries(values).map(([k, v]) => `${k}='${v.replace(/'/g, "\\'")}'`).join(' ');
+  sf(['data', 'update', 'record', '-s', sobject, '-i', id, '-v', pairs]);
+}
+
+// Flow runs that crashed since a moment (UTC ISO), for the named users only, so another person testing at the same time
+// isn't counted. Salesforce keeps a record only of a flow that crashes. An error the flow catches on its own error path
+// leaves none here, though Salesforce can still email it, so the mailbox check stays needed (README.md, Flow error emails).
+export function flowCrashesSince(sinceIso: string, users: string[]): { flow: string; user: string; error: string }[] {
+  if (!users.length) return [];
+  const since = sinceIso.replace(/\.\d+Z$/, 'Z');
+  const names = users.map((u) => `'${u.replace(/'/g, "\\'")}'`).join(', ');
+  return query(`SELECT InterviewLabel, CreatedBy.Name, Error FROM FlowInterview WHERE InterviewStatus = 'Error' AND CreatedDate >= ${since} AND CreatedBy.Name IN (${names})`)
+    .map((r) => ({ flow: r.InterviewLabel ?? '', user: r.CreatedBy?.Name ?? '', error: String(r.Error ?? '').split('\n')[0].slice(0, 200) }));
+}
+
 export function toolingQuery(soql: string): Record<string, any>[] {
   return sf(['data', 'query', '--use-tooling-api', '-q', soql]).records;
 }
@@ -48,6 +66,38 @@ export function rest(urlPath: string): any {
   const env = { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1', SF_DISABLE_COLORS: 'true' };
   const out = execFileSync('sf', ['api', 'request', 'rest', urlPath, '-o', ORG_ALIAS], { encoding: 'utf8', env, maxBuffer: 64 * 1024 * 1024 });
   return JSON.parse(out.replace(/\x1b\[[0-9;]*m/g, ''));
+}
+
+// --- Knowledge articles, as test data a step needs in place. Made-up text only. ---
+
+function setArticleStatus(id: string, publishStatus: 'Online' | 'Archived') {
+  const env = { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1', SF_DISABLE_COLORS: 'true' };
+  execFileSync('sf', ['api', 'request', 'rest', `/services/data/v${API_VERSION}/knowledgeManagement/articleVersions/masterVersions/${id}`,
+    '--method', 'PATCH', '--body', JSON.stringify({ publishStatus }), '-o', ORG_ALIAS], { encoding: 'utf8', env });
+}
+
+// Makes an article through the API, as the signed-in admin, with its data categories, and publishes it unless publish is
+// false. Name it like any test record ("QA PROJ-21 R1 S3 ..."), or archiveTestArticle refuses it. Salesforce
+// requires a UrlName, so one is made from the title unless you pass it. Returns the version's Id.
+export function createArticle(
+  values: Record<string, string>,
+  opts: { categories?: { group: string; names: string[] }; publish?: boolean } = {},
+): string {
+  const urlName = (values.Title ?? '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  const id = createRecord('Knowledge__kav', { UrlName: urlName, ...values });
+  for (const name of opts.categories?.names ?? []) {
+    createRecord('Knowledge__DataCategorySelection', { ParentId: id, DataCategoryGroupName: opts.categories!.group, DataCategoryName: name });
+  }
+  if (opts.publish !== false) setArticleStatus(id, 'Online');
+  return id;
+}
+
+// Archives a published test article, so an earlier round's articles leave the lists this round counts. Only for articles a
+// QA run made: it refuses any title that isn't a test record's name. The article stays in the org, archived.
+export function archiveTestArticle(id: string) {
+  const title: string = query(`SELECT Title FROM Knowledge__kav WHERE Id = '${id}'`)[0]?.Title ?? '';
+  if (!new RegExp(`^${escapeRegExp(RECORD_PREFIX)} [A-Z][A-Z0-9]*-\\d+ R\\d+ `).test(title)) throw new Error(`Not a QA test article, left alone: ${id}`);
+  setArticleStatus(id, 'Archived');
 }
 
 // --- What the run manifest records about the build, so two runs can be compared. Each returns plain values. ---
@@ -195,7 +245,8 @@ async function loginAs(page: Page, org: ReturnType<typeof orgInfo>, userName: st
     const ok = await expect.poll(() => currentUser(page), { timeout: 45_000 }).toMatch(new RegExp(`^${target}`)).then(() => true, () => false);
     if (ok) break;
     const now = String(await currentUser(page));
-    if (attempt >= 3 || !now.startsWith(adminId)) throw new Error(`Login As ${userName} didn't take: the page is signed in as ${now || 'nobody'}`);
+    if (attempt >= 3 || !now.startsWith(adminId)) throw new Error(`Login As ${userName} didn't take: the page is signed in as ${now || 'nobody'}. ` +
+      'If it ended in Classic, check Setup, Login Access Policies, "Administrators Can Log in as Any User"');
   }
 }
 
@@ -210,6 +261,18 @@ export async function switchUser(page: Page, userName: string, targetPath: strin
   await loginAs(page, org, userName, userIdByName(userName), targetPath);
   recordSignIn(page, userName);
   await closeNonTestTabs(page);
+}
+
+// Before a screenshot after a navigation: confirms from Lightning's own current user that the page is still the test
+// user's, and reloads once if the "Logged in as" banner hasn't drawn, so the picture shows who ran it. The banner can go
+// missing on a page opened by URL straight after another.
+export async function confirmSignedInAs(page: Page, userName: string) {
+  const target = userIdByName(userName).slice(0, 15);
+  await expect.poll(() => currentUser(page), { timeout: 30_000, message: `signed in as ${userName}` }).toMatch(new RegExp(`^${target}`));
+  const banner = page.getByText(`Logged in as ${userName}`).filter({ visible: true }).first();
+  if (await banner.waitFor({ timeout: 5_000 }).then(() => true, () => false)) return;
+  await page.reload();
+  await expect(banner, 'the Logged in as banner').toBeVisible({ timeout: 60_000 });
 }
 
 // Clears what the browser keeps for the org's sites (cookies, local storage, IndexedDB, cache storage), so the next
@@ -680,9 +743,24 @@ export async function goTo(page: Page, urlPath: string) {
   if (/\/lightning\/o\/[^/]+\/list/.test(urlPath)) await tableView(page);
 }
 
+// The global search bar. Its button opens a "Search..." dialog with a search box of its own, whose name differs by page. A
+// console can have another search box on the page, such as the Knowledge sidebar's, so this types only in the dialog.
+export async function globalSearch(page: Page, text: string) {
+  // After a search the button is named for it: "Search: Billing".
+  const button = page.getByRole('button', { name: /^Search(:|$)/ }).filter({ visible: true }).first();
+  const box = page.getByRole('dialog', { name: 'Search...' }).getByRole('searchbox');
+  // Results still loading from an earlier search can close the dialog just after it opens, so it's opened again.
+  await expect(async () => {
+    if (!(await box.isVisible())) await button.click({ timeout: 5_000 });
+    await box.fill(text, { timeout: 3_000 });
+    await box.press('Enter', { timeout: 3_000 });
+  }).toPass({ timeout: 60_000 });
+}
+
 // A list view in table display. A new user's console opens lists in split view, whose grid has a generic name
-// ("Select an item from this list to open it."), so the list is switched to Table first.
-export async function tableView(page: Page) {
+// ("Select an item from this list to open it."), so the list is switched to Table first. Pass the list's label when a
+// record may be open beside it: a related list is a grid too, and can be taken for the list while the list still loads.
+export async function tableView(page: Page, listViewLabel?: string) {
   const display = page.getByRole('button', { name: /^Select list display/ }).filter({ visible: true }).first();
   // A new user's console can open the list in split view and draw nothing at all. Then split view is turned off and
   // the page reloaded, once.
@@ -698,7 +776,8 @@ export async function tableView(page: Page) {
   const splitName = 'Select an item from this list to open it.';
   const split = page.getByRole('grid', { name: splitName }).or(page.getByRole('listbox', { name: splitName })).filter({ visible: true });
   // Decide only once a list has drawn, or a split view still loading reads as table display.
-  await page.getByRole('grid').or(page.getByRole('listbox', { name: splitName })).filter({ visible: true }).first().waitFor({ timeout: 30_000 });
+  const drawn = listViewLabel ? page.getByRole('grid', { name: listViewLabel, exact: true }) : page.getByRole('grid');
+  await drawn.filter({ visible: true }).or(split).first().waitFor({ timeout: 30_000 });
   if (await split.first().isVisible().catch(() => false)) {
     await display.click();
     // The menu draws its choices as radio items in one place and checkbox items in another.
@@ -716,13 +795,62 @@ export function listGrid(page: Page, listViewLabel: string): Locator {
 }
 
 export async function listSearch(page: Page, listViewLabel: string, text: string): Promise<Locator> {
-  await tableView(page);
+  await tableView(page, listViewLabel);
   const box = page.getByRole('searchbox', { name: 'Search this list...' }).filter({ visible: true }).first();
   await box.fill(text);
   await box.press('Enter');
   const grid = listGrid(page, listViewLabel);
   const others = grid.getByRole('row').filter({ has: page.getByRole('rowheader') }).filter({ hasNotText: text });
   await expect(others).toHaveCount(0, { timeout: 30_000 });
+  return grid;
+}
+
+// A list view draws only its first rows until it's scrolled, so this scrolls until no more are drawn, then goes back to the
+// top. Without it, a check that a record is not on a list can pass only because its row wasn't drawn. Rows can take a few
+// seconds to arrive, so it's done only once the count has held for six seconds with no loading spinner on the page. It
+// stops with an error if that hasn't happened after two minutes: narrow a long list with a filter or listSearch.
+export async function drawAllRows(grid: Locator) {
+  const rows = grid.getByRole('row');
+  const spinner = grid.page().locator('.slds-spinner').filter({ visible: true });
+  let last = -1;
+  let held = 0;
+  for (let i = 0; i < 80; i++) {
+    const n = await rows.count();
+    held = n === last && !(await spinner.count()) ? held + 1 : 0;
+    if (held === 4) {
+      if (n) await rows.first().scrollIntoViewIfNeeded();
+      return;
+    }
+    last = n;
+    if (n) await rows.nth(n - 1).scrollIntoViewIfNeeded();
+    await grid.page().waitForTimeout(1_500);
+  }
+  throw new Error(`The list was still loading at ${last} rows after two minutes, so its rows can't all be checked`);
+}
+
+// A list view's grid with a just-made or just-changed record in it, or gone from it (absent), read without the list's search
+// box: the search reads Salesforce's search index, which can lag minutes behind a new record. The page is reloaded until
+// the list shows the change, drawing every row each time. A record counts as gone only when two loads in a row don't show
+// it, so one slow load can't pass for it. In a video, wrap it in waiting().
+export async function listWithRow(page: Page, listViewLabel: string, text: string, absent = false): Promise<Locator> {
+  const grid = listGrid(page, listViewLabel);
+  const row = listRow(grid, text);
+  const read = async () => {
+    await tableView(page, listViewLabel);
+    await expect(grid).toBeVisible();
+    await drawAllRows(grid);
+  };
+  let first = true;
+  await expect(async () => {
+    if (!first) await page.reload();
+    first = false;
+    await read();
+    if (!absent) return expect(row.first(), `${text} is on ${listViewLabel}`).toBeVisible({ timeout: 5_000 });
+    await expect(row, `${text} is gone from ${listViewLabel}`).toHaveCount(0, { timeout: 5_000 });
+    await page.reload();
+    await read();
+    await expect(row, `${text} is still gone from ${listViewLabel} after a reload`).toHaveCount(0, { timeout: 5_000 });
+  }).toPass({ timeout: absent ? 240_000 : 120_000 });
   return grid;
 }
 

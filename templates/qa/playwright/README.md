@@ -16,8 +16,9 @@ These scripts show the build behaves right. Whether it was built as specified is
 | [personas.json](personas.json) | Who the specs test as and the access each holds (see Test users) |
 | [lib/testUsers.ts](lib/testUsers.ts) | This machine's user for each persona, and the check that they exist before any spec starts |
 | [lib/runLock.ts](lib/runLock.ts) | The lock every run takes before any spec starts, so only one goes at a time |
+| [lib/orgGuard.ts](lib/orgGuard.ts) | Stops every run unless the org is a sandbox or scratch org, or a Developer Edition org you listed, before anything else happens |
 | [lib/videoCuts.ts](lib/videoCuts.ts) | Marks the waits in a video and cuts them once the run ends, and joins a flow's video parts into one video |
-| [lib/chat.ts](lib/chat.ts) | Optional: Enhanced Chat helpers for an anonymous visitor on a start page and the agent's Omni-Channel (see Chat) |
+| [lib/chat.ts](lib/chat.ts) | Optional: Enhanced Chat helpers for an anonymous visitor on a start page, the agent's Omni-Channel and a manager monitoring a chat (see Chat) |
 | [playwright.config.ts](playwright.config.ts) | Installed Chrome, one worker, scenarios in order, Playwright's own videos and screenshots off, traces kept for failed tests only, in a folder per run that's never cleared |
 
 ## First-time setup
@@ -154,6 +155,8 @@ An **attempt** is another try within a round when nothing under test changed: th
 QA_ROUND=R2 QA_REASON=script-fix npm run qa -- PROJ-21 --grep F1
 ```
 
+An attempt's number is never used twice, so a gap in the run summary is an attempt that stopped before its first step. If that was a round's first attempt, try again in the same round with an attempt reason such as `script-fix`.
+
 The run stops before it starts if the reason doesn't fit the round. A new-round reason on a round that already ran stops it, and so does an attempt reason on a round that hasn't run. An attempt never overwrites earlier evidence: the earlier files move to `attempts/A<n>/` first.
 
 Records a scenario creates stay in the org as the record of the test. Decide per scenario how a later attempt treats them. The template adds the attempt to the name when the name is taken. A scenario whose records must exist once per round should stop instead if that round's records already exist.
@@ -172,7 +175,7 @@ A new or reworked script is rehearsed until every step passes, and only then rec
 QA_ROUND=R0 QA_REASON=rehearsal npm run qa -- PROJ-21
 ```
 
-A rehearsal runs without video, so it goes at full speed. Its screenshots, query output, run summary and manifest go to `evidence/rehearsal/<QA sub-task>/`, apart from every round, and `publish.sh` refuses that folder. Its records are named with `R0`, so they never collide with a real round's or show in a count filtered on a round's record names; like every test record they stay in the org. Each rehearsal of a script is the next attempt in its `R0`, so "the first attempt creates the records" works as it does in a real round. With the ledger on, its scenario runs go into the ledger with the reason `rehearsal` and are left out of the report's figures, as tooling checks are. Finding out how a screen behaves belongs here, not in a recorded round.
+A rehearsal runs without video, so it goes at full speed. Its screenshots, query output, run summary and manifest go to `evidence/rehearsal/<QA sub-task>/`, apart from every round, and `publish.sh` refuses that folder. Its records are named with `R0`, so they never collide with a real round's or show in a count filtered on a round's record names; like every test record they stay in the org. Each rehearsal of a script is the next attempt in its `R0`, so a script that creates its records on the first attempt and reuses them later works as it does in a real round. Have it look for the record by name and create it if it isn't there, not check for attempt 1: an attempt that stopped before its first step uses up its number. With the ledger on, its scenario runs go into the ledger with the reason `rehearsal` and are left out of the report's figures, as tooling checks are. Finding out how a screen behaves belongs here, not in a recorded round.
 
 A rehearsal also leaves three things a recorded round doesn't:
 
@@ -183,6 +186,8 @@ A rehearsal also leaves three things a recorded round doesn't:
 | A keep-going or stop line | Printed at the end of the run | For each failed step. **KEEP GOING** when it failed at a new point: fix it from the snapshot and rehearse again, without stopping to check in. **STOP** when it failed twice in a row at the same point (its error and the locator it waited for match, digits masked), or after ten failed rehearsals in a row. A stopped step goes to the approver with what the page showed and the options, such as another way to do the step or proving it by query |
 
 **Tab cleanup.** Before recording, a run closes every console tab that isn't one of this ticket's records: a Case whose Subject holds "QA <ticket>", or a record whose tab label does. Console tabs carry over between sessions, so a new ticket's video starts clear and shows only its own records, with nothing left from another ticket's run or from real data copied into the sandbox. The console restores tabs one by one, so the cleanup first waits until none is loading and the list has stopped changing. `openRun` tells `closeNonTestTabs` the ticket.
+
+**Sandboxes only.** Before anything else, a run checks that the org is a sandbox or a scratch org ([lib/orgGuard.ts](lib/orgGuard.ts)). It stops on production, and on an org it can't read. To name the only orgs QA may run in, add `allowed-orgs.json` to the qa folder: `{ "my-partial-sandbox": "00D000000000001AAA" }`. An alias that isn't listed then stops, and so does one that now points at a different org. A sandbox refresh changes the org ID, so update the file after one. A Developer Edition org isn't a sandbox to Salesforce, so to practise in one, list it here. `test_users.py` and `build_check.py` follow the same rule.
 
 **One run at a time on a machine, rehearsal or recorded.** Runs from two sessions share this machine's test users, so each would see the other's records, tabs and changes. Every `playwright test` command takes a lock (`evidence/.recording.lock`) before any spec starts and gives it up when the command ends. It's Playwright's global setup ([lib/runLock.ts](lib/runLock.ts)), so it covers every spec. A run that finds it held names the run that holds it, repeats that once a minute, and waits for up to 30 minutes (`QA_WAIT`); then it stops before any spec starts. `QA_WAIT=0` stops at once. Waiting runs go in no set order, and there is one lock for every org. A lock left by a run that died is taken over, so never delete it. Two testers on two machines don't wait for each other, because each has users of their own (Test users, above). Each run keeps its traces in its own folder.
 
@@ -206,6 +211,18 @@ QA_AUDIO=voice QA_VOICE_SAMPLE=~/voice/narrator.wav QA_ROUND=R1 QA_REASON=first-
 
 A sandbox usually keeps Access to Send Email at System email only, so a send from a record is refused. A step that sends an email wraps the send in `withEmailOpen(browser, why, send)` (`lib/salesforce.ts`): it turns email to All email right before the send and back straight after, on Setup's Deliverability page in a browser context of its own, so it's never in the video. Rehearsals and recorded rounds both do this. Each window is timed; the spec calls `closeEmailIfOpen` in `afterAll` and passes `emailTotals()` to `finishRun` as `extra.email`, so the run summary keeps each attempt's time in its note and a total for the round, and the Testing Feedback can report the total time email was on. Send only to `example.com` addresses or to test users.
 
+## Flow error emails
+
+When a flow fails, Salesforce emails an error to whoever last changed the flow, or to the org's Apex exception recipients if Setup's Process Automation Settings send it there. The email can go out even when the flow catches the error and shows the user a tidy message, so a step can pass while every run emails the admins. Pause and find the cause rather than rerun:
+
+1. **Before the first run,** list the steps where a flow is expected to refuse or fail: a user without the permission, a blocked save, a send while email is off. Read what the flow does there. If it would fail rather than check first and show a message, take it to the approver before running it.
+2. **Run those steps once,** on their own where they can be (`--grep`), then check the mailbox before running anything else.
+3. **After every run that uses a flow,** check the mailbox for "An error occurred with your ... flow" since the run started. The run ends with a CHECK EMAIL line giving the time. Open the whole conversation, since a mail program can group them.
+4. **Any error email stops the ticket's runs,** rehearsals included, even when every step passed. Find the cause and take it to the approver with a suggested fix. Rerun once it's fixed, or once the approver accepts the emails.
+5. **Before testing in another org,** check who would get them there: the flow's last modifier, or the Apex exception recipients.
+
+`step()` covers part of this by itself. It fails a step when Salesforce recorded a crashed flow for a test user signed in during it (`flowCrashesSince`), even if the screen looked right, and the run ends with STOP rather than the stop rule's KEEP GOING. An error the flow catches leaves no record there, so only the mailbox shows it.
+
 ## Evidence
 
 Everything a run produces goes to the qa folder's `evidence/`, which is gitignored. Run output captures org pages, which can include real data copied into a sandbox.
@@ -228,7 +245,7 @@ evidence/
 ```
 
 - **Evidence per scenario.** Each scenario in `SCENARIOS` declares `evidence`: `screenshot` for what a user sees at one moment with no process to follow (report totals, a list view), `video` where the proof depends on actions or a rule firing (a save blocked, a record created end to end), or `query` where nothing runs as a user (save it with `saveQuery`). A scenario with a video doesn't also declare a screenshot, and not every scenario needs a video. How to choose is in [Writing Test Steps](../../../docs/writing-test-steps.md). `evidence-index.csv` lists what each scenario needs and has, and publishing stops on anything missing.
-- **Screenshots** are named by ticket and scenario. A scenario that covers several records gets one per record, lettered (S5a, S5b), and the run summary says which is which. A screenshot is full page when the page is at the top. When the page has scrolled, or a picklist is open, it's the visible window, because Lightning's fixed header lands mid-image in a full-page capture of a scrolled page.
+- **Screenshots** are named by ticket and scenario. A scenario that covers several records gets one per record, lettered (S5a, S5b) or named for what it shows (S8-billing-agent), and the run summary says which is which. A screenshot is full page when the page is at the top. When the page has scrolled, or a picklist is open, it's the visible window, because Lightning's fixed header lands mid-image in a full-page capture of a scrolled page.
 - **Videos** are one per flow or standalone scenario that declares one, slowed to a pace a person can follow. Each flow video opens with its opening card, then a chapter card per step, and a pointer and outline mark each element as it's used. The format is WebM with VP9, which Chrome plays. Check that your shared storage's preview plays it before you rely on it.
 - **Dead time is cut from a video.** Wrap a wait that's nothing to watch in `waiting(() => ...)` ([lib/videoCuts.ts](lib/videoCuts.ts)): mail arriving, a page loading. The email switch marks its own. Once the run ends, each marked wait is cut to a second at each end; cards, results and the time Salesforce takes after a click stay whole. Never wrap the step's own action or result. The run summary says how much was cut, and the uncut video stays on this machine in `attempts/A<n>-uncut/`. It needs `ffmpeg` on the path (`brew install ffmpeg`); without it the video stays as recorded.
 - **The run summary** lists every attempt in the round with its reason and note, each scenario's result and its attempts, what changed before the latest attempt, what was seen, and links to the records used, ready for the Testing Feedback entry.
@@ -295,6 +312,10 @@ How a Lightning console app and reports behave under a script. Each has a helper
 | Command Center's In-Progress Work tab opens on a summary with one row per queue (Assigned, Open and other counts), not on the chats, and a summary row's text runs its cells together. Each queue's name is a link that opens that queue's Work Items table, one row per chat with its agent and times; a "Back to In-Progress Work Summary" button returns | By role and name: the queue's link, the row in the Work Items table filtered by the agent's name, then Back. Count chats in Work Items, not on the summary row |
 | Command Center's Service Reps checkboxes (Select all agents, and Select agent on each row) sit under their label, which takes the pointer, so `check()` waits until it times out | `tickByKeyboard` |
 | Whether an action (Delete, say) is offered on a record page | `recordActions` lists the buttons and the overflow menu's items |
+| A page opened by URL straight after another can lose the "Logged in as" banner, so a screenshot doesn't show who ran it | `confirmSignedInAs` confirms the user from Lightning and reloads once if the banner is missing |
+| The global search button opens a "Search..." dialog with its own search box, and a console can have another one on the page, such as the Knowledge sidebar's, so a bare search box locator can type into the wrong one | `globalSearch` types only in the Search dialog, works again on the same page after a search has renamed the button, and reopens a dialog that results still loading closed. A record created moments ago may not be in search yet |
+| A step needs a published Knowledge article in place before it starts, or an earlier round's articles out of the way | `createArticle` makes one through the API with its data categories and the URL name Salesforce requires, and publishes it; `archiveTestArticle` archives one, and refuses any that isn't named as a test record |
+| A step needs a record changed before it starts, such as one a flow put in a queue given to a user | `updateRecord`, as the admin. Never for what the step itself tests |
 
 ## Navigation and list views
 
@@ -310,6 +331,9 @@ Open a page by URL whenever getting there isn't what the step tests, so the step
 | A list view's column headers have zero height, so they never count as visible; its "Sort by: <column>" buttons do | Check a column with `grid.getByRole('button', { name: 'Sort by: Date/Time Opened' })` |
 | Row checkboxes are labelled by position ("Select Item 2"), not by record | `listRow(grid, 'QA ...').getByRole('checkbox')` |
 | Split view draws its rows as a grid in some lists and as a listbox in others, both named "Select an item from this list to open it." | `tableView` switches either to Table |
+| The list's search box reads Salesforce's search index, which can lag minutes behind a new record, so a search for a record made seconds earlier finds nothing though the list holds it | `listWithRow(page, 'All Open Cases', 'QA ...')` reads the list without searching and reloads until the row shows. With `absent` it reloads until two loads in a row don't show it |
+| A list draws only its first rows until it's scrolled, so a new record sorted last isn't on the page, and a check that a record is not on a list can pass for that reason alone | `drawAllRows(grid)`, which `listWithRow` calls |
+| An open record's related list is a grid too, and can be taken for the list while the list still loads | Pass the list's label: `tableView(page, 'All Open Cases')` |
 
 ## Handoffs between users
 
@@ -331,6 +355,8 @@ Some stories pass one record between people: one user submits it, a second takes
 - `setOmniStatus`, `acceptOffer` and `minimizeOmni` drive the agent's Omni-Channel; `newSessionSince(isoNow())` waits for the Messaging Session the chat creates.
 - `agentEndsChat(page, name)` ends the chat and waits for the session to read Ended; `closeChatTab` closes its tab, which frees the agent's slot.
 - **Start with no open chats.** Every open chat is offered first, and a chat's status can't be changed by API, so a run checks `openSessions()` is empty before it starts, and an agent accepts and ends any that are left.
+- **Start with no one else online.** Anyone else online in Omni-Channel could be offered this run's chats. `chatIsClear()`, before the run's own agent goes online, checks that no chat is open and no one is online; `onlineNow()` lists who is.
+- **A manager monitors a chat** with `monitorChat(page, agent, name)`, from Command Center's Service Reps tab. Monitor opens a small window, `monitorWindow(page, name)`, where a manager can whisper. It isn't the chat's page: `openMonitoredChat` closes it and opens the page from the chat's link on the same row. `composer(page)` is the message box in either console.
 - Record the visitor and the agent as video parts (Handoffs between users, above).
 
 ## When a run fails
@@ -351,6 +377,8 @@ npx playwright trace close
 
 `trace snapshot` needs Playwright's own headless browser, which the harness doesn't install. To see the page itself, open the zip at trace.playwright.dev in Chrome, which reads it on your machine and uploads nothing.
 
+**A soft check that fails, fails its step.** `expect.soft` doesn't throw, so the flow carries on, but the step is recorded as failed with each soft failure listed. Use it only where the rest of the step is still worth running.
+
 **Steps show in the trace and the report by scenario.** `step()` runs each flow step as a boxed `test.step` named `S<n> <title>`, so a failure points at the step in the spec rather than inside a helper.
 
 **Finding a locator on a live page:** the Playwright CLI (`npx playwright cli`, part of the `playwright` package, so nothing else to install) opens the installed Chrome in a named session, signed in with the sf CLI's one-time URL, and `find`, `snapshot` and `generate-locator` show the accessibility names that role and label locators match. `recording-start` and `recording-stop`, in a `--headed` session, print the clicks a person makes as Playwright code, to rewrite with the helpers before it goes into a spec. It saves page snapshots to `.playwright-cli/`, which is gitignored; delete the folder and the session's data (`close`, then `delete-data`) when done. The `salesforce-playwright-qa` skill has the sign-in command. QA sandbox only.
@@ -365,6 +393,8 @@ Write and approve the QA sub-task's Test Steps first: how to draft them from the
 4. Have `buildSnapshot` collect the metadata the story builds, so the next run can say what changed.
 5. Write the tests: `openRun` and `writeManifest` in `beforeAll`, then one test per flow (`startFlow`, `signInAs`, `startVideo`, `openingCard`, then a `chapter` and `step` per step, and `stopVideo`) or per standalone step (`standalone('S<n>')`, `step`, and `shot` or `saveQuery`), and `finishRun` in `afterAll`.
 6. Rehearse it (`QA_ROUND=R0 QA_REASON=rehearsal`) until every step passes, get the storyboard approved, then record it once.
+
+**Page layouts get a screenshot per record type and persona.** When a build adds or moves fields, sections or actions on a record page, its Test Steps have a `[Screenshot]` step for each record type the change shows on, as each persona who uses that page, with the section and its fields in view ([Writing Test Steps](../../../docs/writing-test-steps.md)). Call `confirmSignedInAs(page, user)` before the shot, so it shows who ran it.
 
 **Flows.** A flow is one user's session through several steps end to end, recorded as one video, `<ticket>-F<n>.webm`. Each step runs inside `step(...)` and keeps its own result; a step that fails stops the rest of the flow, which show as not run until the flow is rerun. A step that stands alone (a different user, or one that needs its own records) is its own test.
 

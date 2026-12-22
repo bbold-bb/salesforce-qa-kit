@@ -44,7 +44,7 @@ Avoid complexity without losing coverage:
 2. **Plain user words in the flows** ("complete the case with no owner"). API names belong in the build check.
 3. **The fewest users, records and flows needed.** Add a second user only when the criterion is about a second person: a handoff, access, a manager.
 4. **The build check carries the bulk:** value lists, which sections show where, field access. Videos show only what has to be done to be proven.
-5. **Nothing the story doesn't ask for:** no platform behaviour, admin Setup or another story's work. Those go in Coverage as one sentence, not as steps.
+5. **Nothing the story doesn't ask for:** no platform behaviour, admin Setup or another story's work. Those go in Coverage as one sentence, not as steps. The screenshot of a page the build changed isn't extra (Page layout changes, below).
 
 A step that's cut still has its criterion in Coverage, saying where it's proven.
 
@@ -80,6 +80,12 @@ Then, for each criterion, take the first answer that proves it:
 
 Steps run by the same user in the same session share one video, even if one of them alone would only need a screenshot. A step with a video gets no screenshot on top.
 
+### Page layout changes
+
+When a build adds or moves fields, sections or actions on a record page, the Test Steps have a [Screenshot] step for each record type the change shows on, as each persona who uses that page, with the section and its fields in view. It's a step of its own, even when a video in the same ticket opens the page, and it names the criterion that asks for the field, section or action.
+
+The build check and a query aren't enough here. They prove a field exists and holds a value, not that a person sees it in the right place. A field can pass both and never have been placed on the page.
+
 ### Decided cases
 
 Start your project with these rules, and add a row each time the approver settles an unclear tag, so the rules get more specific over time. Keep the table in your harness README's Adding a story section.
@@ -90,6 +96,7 @@ Start your project with these rules, and add a row each time the approver settle
 | A criterion that says a save is blocked | Video, since the attempt is the proof |
 | A report run in the same session as a flow | The flow's video covers it, with no screenshot. A report run as a different user gets one screenshot |
 | Which page sections show on which record type | Build check, by reading the page's visibility rules. A flow shows the rule working once where the story changes record type |
+| Fields, sections or actions added or moved on a record page | A build check, plus one screenshot per record type and persona (Page layout changes, above) |
 | What an administrator does in Setup (add, rename or retire a picklist value) | Build check only, showing the build uses the standard configuration an admin edits. Videos are for what end users do; QA doesn't change Setup to show Salesforce's own behaviour |
 
 ## Group the steps into flows

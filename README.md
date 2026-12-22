@@ -6,7 +6,7 @@ It's for Salesforce teams: architects, business analysts, admins and QA. Copy it
 
 **New here?** The [Salesforce QA Kit guide](https://claude.ai/artifact/LCFgFkCgyiF1hr2sEFqEpq) explains how the process works, how to set it up with one line, and what's changed in the kit.
 
-**Status: draft.** The harness helpers and the process were built for Service Cloud projects. The test user script and the example spec have run in a scratch org, but nobody has followed the setup guide end to end. Fix what you find and send it back as a pull request.
+**Status: draft.** The harness helpers and the process were built for Service Cloud projects. The test user script and the example spec have run in a scratch org, and the list, search, record and Knowledge helpers in a Developer Edition org. The helpers for a manager monitoring a chat and the check of who is signed in (`confirmSignedInAs`) haven't been rehearsed from this kit yet, and nobody has followed the setup guide end to end. Fix what you find and send it back as a pull request.
 
 ## What QA answers
 
@@ -17,7 +17,7 @@ Every build ticket gets a QA sub-task. QA answers two questions for each one:
 | Was it built as specified? | A build check: one row per component by metadata type and API name, with what the ticket specifies and what the org has | Claude Code reads the org's metadata, read-only, and compares it exactly |
 | Does it behave right? | The evidence each step is tagged for: a query, a screenshot, or a video | Playwright clicks through each flow as the persona's test user |
 
-People approve at three points: the Test Steps before any script, the videos (and the storyboard before recording) before evidence is shared, and the exact Jira text before it's written. [docs/how-test-steps-flow.md](docs/how-test-steps-flow.md) shows who does what.
+People approve at four points: the Test Steps before any script, the storyboard before recording, the videos before evidence is shared, and the exact Jira text before it's written. [docs/how-test-steps-flow.md](docs/how-test-steps-flow.md) shows who does what.
 
 ## What runs on your computer, and what it touches
 
@@ -46,7 +46,7 @@ The approver works with Claude in chat: the Test Steps before step 2, the storyb
 | [docs/setup-guide.md](docs/setup-guide.md) | From a fresh computer to a first rehearsed and recorded scenario: the order to set things up and how to confirm each one works |
 | [docs/gotchas.md](docs/gotchas.md) | What went wrong while the process was built, how it showed up, and the fix. Read it before your first run |
 | [docs/starter-prompt.md](docs/starter-prompt.md) | A prompt to paste into Claude Code in your project, and a block of QA working rules for your project's `CLAUDE.md` |
-| [templates/qa/](templates/qa/README.md) | Everything to copy into your project: the script that creates each tester's own test users from the personas you define, the build check, the data hygiene audit, the evidence index, the publish script and the full-resolution screenshot script |
+| [templates/qa/](templates/qa/README.md) | Everything to copy into your project: the script that creates each tester's own test users from the personas you define, the build check, the check that stops a run outside a sandbox, the data hygiene audit, the evidence index, the publish script, the full-resolution screenshot script, a one-page QA guide for your team and a QA ticket template |
 | [templates/qa/playwright/](templates/qa/playwright/README.md) | The Playwright harness inside it: sign-in and Login As, flows with opening and chapter cards, rehearsal with failure snapshots and a storyboard, evidence and video helpers, console, list view and report helpers, traces kept for failed tests, and a spec template |
 | [templates/claude-skills/](templates/claude-skills/README.md) | Claude Code skills to copy into your project's `.claude/skills/`: the kit's own Salesforce Playwright QA skill, and Microsoft's Playwright CLI and trace skills |
 | [evals/](evals/README.md) | A fixed test of Claude drafting Test Steps and writing specs, with an optional tier that rehearses the spec in a throwaway scratch org. Run it on each new model and before changing a rule |
@@ -79,7 +79,7 @@ To set up by hand instead:
 ## What you need
 
 - A Claude plan that includes Claude Code
-- A Salesforce sandbox where you're a System Administrator, with Login As turned on
+- A Salesforce sandbox where you're a System Administrator, with Login As turned on. To practise in a Developer Edition org, list it in `allowed-orgs.json` first (see [templates/qa/playwright/README.md](templates/qa/playwright/README.md), Rehearse first)
 - macOS (the screenshot helper uses macOS tools; the rest should work elsewhere but hasn't been tried)
 - Jira, if Claude will read and write the QA sub-tasks
 
@@ -119,3 +119,10 @@ MIT, see [LICENSE](LICENSE). The two Playwright skills in `templates/claude-skil
 | 2026-12-12 | Review page videos fill the window; the QA skill's Audio cue says what the voice reads and how long new wording takes |
 | 2026-12-12 | Claude Code plugin marketplace and `/salesforce-qa-kit:setup`, which runs `SETUP.md` from the installed plugin; plugin 0.2.0 |
 | 2026-12-12 | General wording: "your computer" instead of "your Mac" in the README, setup guide, `SETUP.md`, gotchas, the data-flow diagram and the screenshot helper. macOS stays named only where it is a requirement or a step that exists only there |
+| 2026-12-22 | Three fixes: a failed soft check (`expect.soft`) fails its step; attempt numbers are never reused, and a round whose first attempt stopped in setup can be tried again; every run, `test_users.py` and `build_check.py` stop unless the org is a sandbox (`lib/orgGuard.ts`, `org_guard.py`, optional `allowed-orgs.json`). `build_check.py --production` allows a read-only check of production. A Developer Edition org runs only when `allowed-orgs.json` lists it |
+| 2026-12-22 | Flow error emails: a step whose flow crashed fails, every run ends with a CHECK EMAIL line, and any error email stops the ticket's runs (harness README, the skill, the `CLAUDE.md` rules block) |
+| 2026-12-22 | Page layout changes get a screenshot step per record type and persona (`docs/writing-test-steps.md`, the skill) |
+| 2026-12-22 | New helpers: `listWithRow` and `drawAllRows` for lists, `globalSearch`, `confirmSignedInAs`, `updateRecord`, `createArticle` and `archiveTestArticle`, and for chat `chatIsClear`, `onlineNow`, `composer`, `monitorChat`, `monitorWindow` and `openMonitoredChat`. `tableView` takes the list's label |
+| 2026-12-22 | Evidence files can be named for what they show (`PROJ-21-S8-billing-agent.png`), and `session_cost.py` finds a session that ran in a git worktree |
+| 2026-12-22 | A one-page QA guide (`templates/qa/how-we-qa.md`) and a QA ticket template (`templates/qa/qa-ticket-template.md`). Plugin 0.3.0. |
+| 2026-12-22 | Documentation brought up to date: four approvals everywhere, not two or three; which orgs QA runs in, with Developer Edition orgs; three example personas; what has and hasn't run against Salesforce |

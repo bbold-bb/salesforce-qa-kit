@@ -15,7 +15,8 @@ Where the logs are: Claude Code keeps one folder per project under ~/.claude/pro
 started Claude Code in, with every character that isn't a letter or a digit replaced by "-". So
 "/Users/you/projects/acme-qa" becomes "-Users-you-projects-acme-qa". This
 script works that out from --project (default: CLAUDE_PROJECT_DIR if set, else the git repository this file is in,
-else the current folder). If the folder isn't found, list ~/.claude/projects/ and pass the right one with --log-dir.
+else the current folder). A session that ran in a git worktree under .claude/worktrees/ is found too, by its ID; "latest"
+reads the project's own folder only. If the folder isn't found, list ~/.claude/projects/ and pass the right one with --log-dir.
 
 Agent minutes are working time on the clock: from each prompt to the last model call, the session's or a
 subagent's, before the next prompt, so time spent waiting on a person doesn't count. Subagents' tokens and cost
@@ -28,6 +29,7 @@ pushing to GitHub: set the window around them, and split a block in two if one f
 from __future__ import annotations
 
 import argparse
+import glob
 import json
 import os
 import re
@@ -138,10 +140,18 @@ def price(model: str) -> dict[str, float]:
     raise SystemExit(f"No list price for model {model!r}. Add it to PRICES in {Path(__file__).name}.")
 
 
+def log_folder(logs: Path, session: str) -> Path:
+    """The folder holding a session's log: the project's own, or one of its git worktrees'. A session in a worktree under
+    .claude/worktrees/ logs to a folder of its own, named after the project's with the worktree's path added."""
+    for folder in [logs, *sorted(logs.parent.glob(f"{glob.escape(logs.name)}--claude-worktrees-*"))]:
+        if (folder / f"{session}.jsonl").exists():
+            return folder
+    raise SystemExit(f"No session log for {session} in {logs} or its worktrees' folders")
+
+
 def measure(logs: Path, session: str, start: datetime, end: datetime) -> dict:
+    logs = log_folder(logs, session)
     main = logs / f"{session}.jsonl"
-    if not main.exists():
-        raise SystemExit(f"No session log at {main}")
     calls, prompts = load(main, start, end)
     sub_calls: dict[str, tuple[datetime, dict, str]] = {}
     for sub in sorted((logs / session / "subagents").glob("*.jsonl")):
